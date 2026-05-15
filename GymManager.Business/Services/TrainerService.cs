@@ -1,0 +1,303 @@
+namespace GymManager.Business.Services;
+
+using System.Globalization;
+using System.Text;
+using GymManager.Business.Models;
+using GymManager.Core.Enums;
+using GymManager.Core.Models;
+using Microsoft.Data.Sqlite;
+
+public sealed class TrainerService
+{
+	private readonly string connectionString;
+
+	public TrainerService(string databasePath)
+	{
+		DatabasePath = databasePath;
+
+		var databaseDirectory = Path.GetDirectoryName(databasePath);
+		if (!string.IsNullOrWhiteSpace(databaseDirectory))
+		{
+			Directory.CreateDirectory(databaseDirectory);
+		}
+
+		connectionString = new SqliteConnectionStringBuilder
+		{
+			DataSource = databasePath
+		}.ToString();
+
+		InitializeDatabase();
+	}
+
+	public string DatabasePath { get; }
+
+	public int AddTrainer(AddTrainerRequest request)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, SalaryType, SalaryPerMonth, SalaryPerMember, CreatedAt)
+			VALUES ($name, $yearsOfExperience, $startAt, $status, $salaryType, $salaryPerMonth, $salaryPerMember, $createdAt);
+			SELECT last_insert_rowid();
+			""";
+
+		command.Parameters.AddWithValue("$name", request.Name.Trim());
+		command.Parameters.AddWithValue("$yearsOfExperience", request.YearsOfExperience);
+		command.Parameters.AddWithValue("$startAt", ToDatabaseDate(request.StartAt.Date));
+		command.Parameters.AddWithValue("$status", (int)TrainerStatus.Active);
+		command.Parameters.AddWithValue("$salaryType", (int)request.SalaryType);
+		command.Parameters.AddWithValue("$salaryPerMonth", request.SalaryPerMonth);
+		command.Parameters.AddWithValue("$salaryPerMember", request.SalaryPerMember);
+		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
+
+		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+	}
+
+	public void ToggleStatus(int trainerId)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			UPDATE Trainers
+			SET Status = CASE WHEN Status = $active THEN $notActive ELSE $active END,
+				ActiveAt = CASE WHEN Status = $active THEN NULL ELSE $activeAt END
+			WHERE Id = $id;
+			""";
+
+		command.Parameters.AddWithValue("$id", trainerId);
+		command.Parameters.AddWithValue("$active", (int)TrainerStatus.Active);
+		command.Parameters.AddWithValue("$notActive", (int)TrainerStatus.NotActive);
+		command.Parameters.AddWithValue("$activeAt", ToDatabaseDate(DateTime.Now));
+		command.ExecuteNonQuery();
+	}
+
+	public IReadOnlyList<TrainerListItem> GetAllTrainers()
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			SELECT Id, Name, YearsOfExperience, Status, SalaryType, SalaryPerMonth, SalaryPerMember, Members, Experiences, Courses
+			FROM Trainers
+			ORDER BY Id DESC;
+			""";
+
+		using var reader = command.ExecuteReader();
+		var items = new List<TrainerListItem>();
+
+		while (reader.Read())
+		{
+			var status = (TrainerStatus)reader.GetInt32(3);
+			var salaryType = (SalaryType)reader.GetInt32(4);
+			var salaryPerMonth = reader.GetDecimal(5);
+			var salaryPerMember = reader.GetDecimal(6);
+			var members = reader.IsDBNull(7) ? string.Empty : reader.GetString(7);
+			var memberCount = string.IsNullOrWhiteSpace(members) ? 0 : members.Split(',', StringSplitOptions.RemoveEmptyEntries).Length;
+			var salaryTotal = CalculateSalaryTotal(salaryType, salaryPerMonth, salaryPerMember, memberCount);
+
+			var id = reader.GetInt32(0);
+			items.Add(new TrainerListItem
+			{
+				Id = id,
+				IdText = $"رقم المدرب: {id}",
+				Name = reader.GetString(1),
+				YearsOfExperienceText = $"{reader.GetInt32(2)} سنة",
+				SalaryTypeText = GetSalaryTypeName(salaryType),
+				SalaryTotalText = $"{salaryTotal:F2} ج.م",
+				MemberCount = memberCount.ToString(),
+				Status = GetStatusName(status),
+				StatusColorHex = GetStatusColorHex(status),
+				IsActive = status == TrainerStatus.Active
+			});
+		}
+
+		return items;
+	}
+
+	public Trainer? GetTrainerById(int trainerId)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			SELECT Id, Name, YearsOfExperience, StartAt, Status, ActiveAt, SalaryType, SalaryPerMonth, SalaryPerMember, Members, Experiences, Courses, CreatedAt
+			FROM Trainers
+			WHERE Id = $id;
+			""";
+
+		command.Parameters.AddWithValue("$id", trainerId);
+
+		using var reader = command.ExecuteReader();
+		if (!reader.Read())
+		{
+			return null;
+		}
+
+		return new Trainer
+		{
+			Id = reader.GetInt32(0),
+			Name = reader.GetString(1),
+			YearsOfExperience = reader.GetInt32(2),
+			StartAt = FromDatabaseDate(reader.GetString(3)),
+			Status = (TrainerStatus)reader.GetInt32(4),
+			ActiveAt = reader.IsDBNull(5) ? null : FromDatabaseDate(reader.GetString(5)),
+			SalaryType = (SalaryType)reader.GetInt32(6),
+			SalaryPerMonth = reader.GetDecimal(7),
+			SalaryPerMember = reader.GetDecimal(8),
+			Members = reader.IsDBNull(9) ? string.Empty : reader.GetString(9),
+			Experiences = reader.IsDBNull(10) ? string.Empty : reader.GetString(10),
+			Courses = reader.IsDBNull(11) ? string.Empty : reader.GetString(11),
+			CreatedAt = FromDatabaseDate(reader.GetString(12))
+		};
+	}
+
+	public TrainerDetails? GetTrainerDetails(int trainerId)
+	{
+		var trainer = GetTrainerById(trainerId);
+		if (trainer is null)
+		{
+			return null;
+		}
+
+		var memberCount = string.IsNullOrWhiteSpace(trainer.Members) ? 0 : trainer.Members.Split(',', StringSplitOptions.RemoveEmptyEntries).Length;
+		var salaryTotal = CalculateSalaryTotal(trainer.SalaryType, trainer.SalaryPerMonth, trainer.SalaryPerMember, memberCount);
+
+		return new TrainerDetails(
+			Id: trainer.Id,
+			IdText: $"رقم المدرب: {trainer.Id}",
+			Name: trainer.Name,
+			YearsOfExperienceText: $"{trainer.YearsOfExperience} سنة خبرة",
+			StartAtText: $"تاريخ البداية: {trainer.StartAt:dd MMMM yyyy}",
+			ActiveAtText: trainer.ActiveAt is null ? string.Empty : $"تاريخ التفعيل: {trainer.ActiveAt:dd MMMM yyyy}",
+			Status: GetStatusName(trainer.Status),
+			StatusColorHex: GetStatusColorHex(trainer.Status),
+			SalaryTypeText: GetSalaryTypeName(trainer.SalaryType),
+			SalaryTotalText: $"{salaryTotal:F2} ج.م",
+			SalaryPerMonthText: trainer.SalaryPerMonth > 0 ? $"{trainer.SalaryPerMonth:F2} ج.م / شهرياً" : string.Empty,
+			SalaryPerMemberText: trainer.SalaryPerMember > 0 ? $"{trainer.SalaryPerMember:F2} ج.م / لكل عضو" : string.Empty,
+			Members: trainer.Members,
+			Experiences: trainer.Experiences,
+			Courses: trainer.Courses,
+			CanActivate: trainer.Status == TrainerStatus.NotActive);
+	}
+
+	public bool IsValidAddTrainerRequest(AddTrainerRequest request, out string validationMessage)
+	{
+		if (string.IsNullOrWhiteSpace(request.Name))
+		{
+			validationMessage = "اسم المدرب مطلوب.";
+			return false;
+		}
+
+		if (request.YearsOfExperience < 0)
+		{
+			validationMessage = "سنوات الخبرة يجب أن تكون قيمة موجبة.";
+			return false;
+		}
+
+		if (request.SalaryType == SalaryType.Monthly || request.SalaryType == SalaryType.MonthlyPlusPerMember)
+		{
+			if (request.SalaryPerMonth < 0)
+			{
+				validationMessage = "الراتب الشهري يجب أن يكون قيمة موجبة.";
+				return false;
+			}
+		}
+
+		if (request.SalaryType == SalaryType.PerMember || request.SalaryType == SalaryType.MonthlyPlusPerMember)
+		{
+			if (request.SalaryPerMember < 0)
+			{
+				validationMessage = "راتب العضو يجب أن يكون قيمة موجبة.";
+				return false;
+			}
+		}
+
+		validationMessage = string.Empty;
+		return true;
+	}
+
+	private static decimal CalculateSalaryTotal(SalaryType salaryType, decimal salaryPerMonth, decimal salaryPerMember, int memberCount)
+	{
+		return salaryType switch
+		{
+			SalaryType.Monthly => salaryPerMonth,
+			SalaryType.PerMember => salaryPerMember * memberCount,
+			SalaryType.MonthlyPlusPerMember => salaryPerMonth + (salaryPerMember * memberCount),
+			_ => 0
+		};
+	}
+
+	private void InitializeDatabase()
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			CREATE TABLE IF NOT EXISTS Trainers (
+				Id INTEGER PRIMARY KEY AUTOINCREMENT,
+				Name TEXT NOT NULL,
+				YearsOfExperience INTEGER NOT NULL DEFAULT 0,
+				StartAt TEXT NOT NULL,
+				Status INTEGER NOT NULL DEFAULT 1,
+				ActiveAt TEXT NULL,
+				SalaryType INTEGER NOT NULL DEFAULT 1,
+				SalaryPerMonth REAL NOT NULL DEFAULT 0,
+				SalaryPerMember REAL NOT NULL DEFAULT 0,
+				Members TEXT NOT NULL DEFAULT '',
+				Experiences TEXT NOT NULL DEFAULT '',
+				Courses TEXT NOT NULL DEFAULT '',
+				CreatedAt TEXT NOT NULL
+			);
+			""";
+
+		command.ExecuteNonQuery();
+	}
+
+	private SqliteConnection OpenConnection()
+	{
+		var connection = new SqliteConnection(connectionString);
+		connection.Open();
+		return connection;
+	}
+
+	private static string GetStatusName(TrainerStatus status)
+	{
+		return status switch
+		{
+			TrainerStatus.NotActive => "غير نشط",
+			_ => "نشط"
+		};
+	}
+
+	private static string GetStatusColorHex(TrainerStatus status)
+	{
+		return status switch
+		{
+			TrainerStatus.NotActive => "#6B7280",
+			_ => "#22A06B"
+		};
+	}
+
+	private static string GetSalaryTypeName(SalaryType salaryType)
+	{
+		return salaryType switch
+		{
+			SalaryType.PerMember => "لكل عضو",
+			SalaryType.MonthlyPlusPerMember => "شهري + لكل عضو",
+			_ => "شهري"
+		};
+	}
+
+	private static string ToDatabaseDate(DateTime date)
+	{
+		return date.ToString("O", CultureInfo.InvariantCulture);
+	}
+
+	private static DateTime FromDatabaseDate(string date)
+	{
+		return DateTime.Parse(date, CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind);
+	}
+}

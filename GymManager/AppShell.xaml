@@ -4,12 +4,12 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:GymManager.MauiView"
-    Shell.FlyoutBehavior="Flyout"
+    Shell.FlyoutBehavior="Locked"
     FlyoutWidth="280"
     FlowDirection="LeftToRight"
     Title="إدارة الجيم">
 
-    <Shell.FlyoutHeader>
+    <!--<Shell.FlyoutHeader>
         <Grid Padding="20,22"
               BackgroundColor="#18202B"
               FlowDirection="RightToLeft">
@@ -23,13 +23,12 @@
                        TextColor="#CBD5E1" />
             </VerticalStackLayout>
         </Grid>
-    </Shell.FlyoutHeader>
+    </Shell.FlyoutHeader>-->
 
     <FlyoutItem Title="الرئيسية"
                 Route="Home"
                 FlyoutDisplayOptions="AsSingleItem">
         <ShellContent
-            Title="الرئيسية"
             ContentTemplate="{DataTemplate local:MainPage}"
             Route="MainPage" />
     </FlyoutItem>
@@ -38,7 +37,6 @@
                 Route="Attendance"
                 FlyoutDisplayOptions="AsSingleItem">
         <ShellContent
-            Title="سجل الحضور"
             ContentTemplate="{DataTemplate local:AttendancePage}"
             Route="AttendancePage" />
     </FlyoutItem>
@@ -47,7 +45,6 @@
                 Route="PlanTypes"
                 FlyoutDisplayOptions="AsSingleItem">
         <ShellContent
-            Title="أنواع الخطط"
             ContentTemplate="{DataTemplate local:PlanTypePage}"
             Route="PlanTypePage" />
     </FlyoutItem>
@@ -56,9 +53,16 @@
                 Route="Plans"
                 FlyoutDisplayOptions="AsSingleItem">
         <ShellContent
-            Title="الخطط"
             ContentTemplate="{DataTemplate local:PlanPage}"
             Route="PlanPage" />
+    </FlyoutItem>
+
+    <FlyoutItem Title="المدربين"
+                Route="Trainers"
+                FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent
+            ContentTemplate="{DataTemplate local:TrainersPage}"
+            Route="TrainersPage" />
     </FlyoutItem>
 
 </Shell>
