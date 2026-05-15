@@ -56,7 +56,7 @@
                     Stroke="#DDE3EA"
                     StrokeShape="RoundRectangle 8"
                     Padding="18">
-                <Grid RowDefinitions="Auto,*" RowSpacing="14">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
                     <VerticalStackLayout Spacing="2">
                         <Label Text="الأنواع"
                                FontSize="18"
@@ -67,8 +67,17 @@
                                TextColor="#647084" />
                     </VerticalStackLayout>
 
+                    <SearchBar Grid.Row="1"
+                               x:Name="PlanTypeSearchBar"
+                               Placeholder="بحث بالاسم"
+                               TextColor="#000000"
+                               PlaceholderColor="#7B8794"
+                               BackgroundColor="#F8FAFC"
+                               FlowDirection="RightToLeft"
+                               TextChanged="OnPlanTypeSearchTextChanged" />
+
                     <CollectionView x:Name="PlanTypesCollection"
-                                    Grid.Row="1"
+                                    Grid.Row="2"
                                     SelectionMode="None">
                         <CollectionView.EmptyView>
                             <Grid Padding="24">

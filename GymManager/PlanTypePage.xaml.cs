@@ -10,6 +10,7 @@ public partial class PlanTypePage : ContentPage
 	private readonly PlanTypeService planTypeService = new(
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly ObservableCollection<PlanTypeListItem> planTypeItems = [];
+	private readonly List<PlanTypeListItem> allPlanTypes = [];
 
 	public PlanTypePage()
 	{
@@ -22,6 +23,19 @@ public partial class PlanTypePage : ContentPage
 	{
 		base.OnAppearing();
 		RefreshPlanTypes();
+	}
+
+	private void OnPlanTypeSearchTextChanged(object sender, TextChangedEventArgs e)
+	{
+		var search = e.NewTextValue?.Trim() ?? string.Empty;
+		planTypeItems.Clear();
+		foreach (var item in allPlanTypes)
+		{
+			if (string.IsNullOrWhiteSpace(search) || item.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+			{
+				planTypeItems.Add(item);
+			}
+		}
 	}
 
 	private void OnAddPlanTypeClicked(object sender, EventArgs e)
@@ -77,8 +91,11 @@ public partial class PlanTypePage : ContentPage
 
 	private void RefreshPlanTypes()
 	{
+		allPlanTypes.Clear();
+		allPlanTypes.AddRange(planTypeService.GetAllPlanTypes());
+		PlanTypeSearchBar.Text = string.Empty;
 		planTypeItems.Clear();
-		foreach (var item in planTypeService.GetAllPlanTypes())
+		foreach (var item in allPlanTypes)
 		{
 			planTypeItems.Add(item);
 		}

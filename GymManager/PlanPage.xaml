@@ -108,7 +108,7 @@
                     Stroke="#DDE3EA"
                     StrokeShape="RoundRectangle 8"
                     Padding="18">
-                <Grid RowDefinitions="Auto,*" RowSpacing="14">
+                <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
                     <VerticalStackLayout Spacing="2">
                         <Label Text="الخطط"
                                FontSize="18"
@@ -119,8 +119,31 @@
                                TextColor="#647084" />
                     </VerticalStackLayout>
 
+                    <HorizontalStackLayout Grid.Row="1" Spacing="8">
+                        <Label Text="تصفية بالمدة:"
+                               FontSize="13"
+                               TextColor="#647084"
+                               VerticalOptions="Center" />
+                        <Picker x:Name="PeriodFilterPicker"
+                                FontSize="12"
+                                HeightRequest="32"
+                                TextColor="#000000"
+                                TitleColor="#7B8794"
+                                BackgroundColor="#F8FAFC"
+                                SelectedIndexChanged="OnPeriodFilterChanged" />
+                    </HorizontalStackLayout>
+
+                    <SearchBar Grid.Row="2"
+                               x:Name="PlanSearchBar"
+                               Placeholder="بحث بالاسم"
+                               TextColor="#000000"
+                               PlaceholderColor="#7B8794"
+                               BackgroundColor="#F8FAFC"
+                               FlowDirection="RightToLeft"
+                               TextChanged="OnPlanSearchTextChanged" />
+
                     <CollectionView x:Name="PlansCollection"
-                                    Grid.Row="1"
+                                    Grid.Row="3"
                                     SelectionMode="None">
                         <CollectionView.EmptyView>
                             <Grid Padding="24">

@@ -12,6 +12,7 @@ public partial class PlanPage : ContentPage
 	private readonly PlanTypeService planTypeService = new(
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly ObservableCollection<PlanListItem> planItems = [];
+	private readonly List<PlanListItem> allPlans = [];
 
 	private int? editingPlanId;
 
@@ -20,6 +21,61 @@ public partial class PlanPage : ContentPage
 		InitializeComponent();
 		PlansCollection.ItemsSource = planItems;
 		LoadPeriods();
+		LoadPeriodFilter();
+	}
+
+	private void LoadPeriodFilter()
+	{
+		PeriodFilterPicker.ItemsSource = new List<PeriodFilterItem>
+		{
+			new(-1, "الكل"),
+			new((int)Period.Daily, "يومي"),
+			new((int)Period.Monthly, "شهري"),
+			new((int)Period.Quarter, "ربع سنوي"),
+			new((int)Period.Year, "سنوي")
+		};
+		PeriodFilterPicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("Name");
+		PeriodFilterPicker.SelectedIndex = 0;
+	}
+
+	private void OnPeriodFilterChanged(object sender, EventArgs e)
+	{
+		ApplyFilters();
+	}
+
+	private void OnPlanSearchTextChanged(object sender, TextChangedEventArgs e)
+	{
+		ApplyFilters();
+	}
+
+	private void ApplyFilters()
+	{
+		var selectedPeriodId = PeriodFilterPicker.SelectedIndex >= 0
+			? (PeriodFilterPicker.SelectedItem as PeriodFilterItem)!.Id
+			: -1;
+		var search = PlanSearchBar.Text?.Trim() ?? string.Empty;
+
+		planItems.Clear();
+		foreach (var item in allPlans)
+		{
+			var matchesPeriod = selectedPeriodId < 0 || item.PeriodName == GetPeriodNameFromId(selectedPeriodId);
+			var matchesName = string.IsNullOrWhiteSpace(search) || item.Name.Contains(search, StringComparison.OrdinalIgnoreCase);
+			if (matchesPeriod && matchesName)
+			{
+				planItems.Add(item);
+			}
+		}
+	}
+
+	private static string GetPeriodNameFromId(int periodId)
+	{
+		return periodId switch
+		{
+			(int)Period.Daily => "يومي",
+			(int)Period.Quarter => "ربع سنوي",
+			(int)Period.Year => "سنوي",
+			_ => "شهري"
+		};
 	}
 
 	protected override void OnAppearing()
@@ -240,11 +296,10 @@ public partial class PlanPage : ContentPage
 
 	private void RefreshPlans()
 	{
-		planItems.Clear();
-		foreach (var item in planService.GetAllPlans())
-		{
-			planItems.Add(item);
-		}
+		allPlans.Clear();
+		allPlans.AddRange(planService.GetAllPlans());
+		PlanSearchBar.Text = string.Empty;
+		PeriodFilterPicker.SelectedIndex = 0;
 	}
 
 	private void ClearForm()
@@ -270,4 +325,6 @@ public partial class PlanPage : ContentPage
 	private sealed record PlanTypeItem(int Id, string Name);
 
 	private sealed record PeriodItem(int Id, string Name);
+
+	private sealed record PeriodFilterItem(int Id, string Name);
 }
