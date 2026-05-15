@@ -10,6 +10,10 @@ public sealed class Member
 
 	public string PhoneNumber { get; set; } = string.Empty;
 
+	public int PlanId { get; set; }
+
+	public string PlanName { get; set; } = string.Empty;
+
 	public MembershipPlan Plan { get; set; }
 
 	public DateTime StartDate { get; set; }

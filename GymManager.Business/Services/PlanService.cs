@@ -122,13 +122,16 @@ public sealed class PlanService
 		{
 			var status = (PlanStatus)reader.GetInt32(6);
 			var period = (Period)reader.GetInt32(4);
+			var price = reader.IsDBNull(3) ? 0m : reader.GetDecimal(3);
 
 			items.Add(new PlanListItem
 			{
 				Id = reader.GetInt32(0),
 				Name = reader.GetString(1),
 				Description = reader.GetString(2),
-				PriceText = reader.IsDBNull(3) ? "0" : reader.GetDecimal(3).ToString("F2", CultureInfo.InvariantCulture),
+				Price = price,
+				PriceText = price.ToString("F2", CultureInfo.InvariantCulture),
+				Period = (int)period,
 				PeriodName = GetPeriodName(period),
 				PlanTypeName = reader.IsDBNull(8) ? string.Empty : reader.GetString(8),
 				Status = GetStatusName(status),

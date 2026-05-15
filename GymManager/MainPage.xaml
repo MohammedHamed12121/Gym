@@ -100,8 +100,16 @@
                                Style="{StaticResource FormInputStyle}"
                                Keyboard="Telephone" />
 
+                        <Picker x:Name="MemberPeriodFilterPicker"
+                                Title="تصفية بالمدة"
+                                Style="{StaticResource FormPickerStyle}" />
+
+                        <Picker x:Name="MemberPlanTypeFilterPicker"
+                                Title="تصفية بالنوع"
+                                Style="{StaticResource FormPickerStyle}" />
+
                         <Picker x:Name="PlanPicker"
-                                Title="نوع الاشتراك"
+                                Title="اختر الخطة"
                                 Style="{StaticResource FormPickerStyle}" />
 
                         <DatePicker x:Name="StartDatePicker"

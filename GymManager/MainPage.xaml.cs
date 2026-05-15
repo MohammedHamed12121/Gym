@@ -3,12 +3,17 @@ namespace GymManager.MauiView;
 using System.Collections.ObjectModel;
 using GymManager.Business.Models;
 using GymManager.Business.Services;
+using GymManager.Core.Enums;
 
 public partial class MainPage : ContentPage
 {
 	private readonly MemberDirectoryService memberDirectoryService = new(
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly AttendanceService attendanceService = new(
+		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
+	private readonly PlanService planService = new(
+		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
+	private readonly PlanTypeService planTypeService = new(
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly ObservableCollection<MemberListItem> filteredMembers = [];
 
@@ -17,17 +22,79 @@ public partial class MainPage : ContentPage
 		InitializeComponent();
 
 		MembersCollection.ItemsSource = filteredMembers;
-		PlanPicker.ItemsSource = memberDirectoryService.GetPlanNames().ToList();
-		PlanPicker.SelectedIndex = 0;
 		StartDatePicker.Date = DateTime.Today;
 
+		LoadFilters();
+		RefreshPlans();
 		RefreshMembers();
 	}
 
 	protected override void OnAppearing()
 	{
 		base.OnAppearing();
+		RefreshPlans();
 		RefreshMembers();
+	}
+
+	private void LoadFilters()
+	{
+		MemberPeriodFilterPicker.ItemsSource = new List<FilterItem>
+		{
+			new(-1, "المدة (الكل)"),
+			new((int)Period.Daily, "يومي"),
+			new((int)Period.Monthly, "شهري"),
+			new((int)Period.Quarter, "ربع سنوي"),
+			new((int)Period.Year, "سنوي")
+		};
+		MemberPeriodFilterPicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("Name");
+		MemberPeriodFilterPicker.SelectedIndexChanged += OnMemberFilterChanged;
+		MemberPeriodFilterPicker.SelectedIndex = 2;
+
+		MemberPlanTypeFilterPicker.ItemsSource = new List<FilterItem>
+		{
+			new(-1, "النوع (الكل)")
+		};
+		MemberPlanTypeFilterPicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("Name");
+		MemberPlanTypeFilterPicker.SelectedIndexChanged += OnMemberFilterChanged;
+		LoadPlanTypeFilters();
+	}
+
+	private void LoadPlanTypeFilters()
+	{
+		var items = new List<FilterItem> { new(-1, "النوع (الكل)") };
+		items.AddRange(planTypeService.GetAllPlanTypes()
+			.Where(pt => pt.IsActive)
+			.Select(pt => new FilterItem(pt.Id, pt.Name)));
+		MemberPlanTypeFilterPicker.ItemsSource = items;
+		MemberPlanTypeFilterPicker.SelectedIndex = 0;
+	}
+
+	private void OnMemberFilterChanged(object? sender, EventArgs e)
+	{
+		RefreshPlans();
+	}
+
+	private void RefreshPlans()
+	{
+		var periodId = MemberPeriodFilterPicker.SelectedIndex >= 0
+			? (MemberPeriodFilterPicker.SelectedItem as FilterItem)!.Id
+			: -1;
+		var planTypeId = MemberPlanTypeFilterPicker.SelectedIndex >= 0
+			? (MemberPlanTypeFilterPicker.SelectedItem as FilterItem)!.Id
+			: -1;
+
+		var allPlans = planService.GetAllPlans();
+		var filtered = allPlans.Where(p =>
+			(periodId < 0 || p.Period == periodId) &&
+			(planTypeId < 0 || p.PlanTypeName == planTypeService.GetAllPlanTypes()
+				.FirstOrDefault(pt => pt.Id == planTypeId)?.Name));
+
+		PlanPicker.ItemsSource = filtered.Select(p => new PlanItem(p.Id, p.Name, p.PriceText)).ToList();
+		PlanPicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("DisplayText");
+		if (PlanPicker.Items.Count > 0)
+		{
+			PlanPicker.SelectedIndex = 0;
+		}
 	}
 
 	private void OnAddMemberClicked(object sender, EventArgs e)
@@ -35,10 +102,15 @@ public partial class MainPage : ContentPage
 		FormMessageLabel.Text = string.Empty;
 		FormMessageLabel.TextColor = Color.FromArgb("#C2410C");
 
+		var selectedPlan = PlanPicker.SelectedIndex >= 0
+			? PlanPicker.SelectedItem as PlanItem
+			: null;
+
 		var request = new AddMemberRequest(
 			FullName: NameEntry.Text?.Trim() ?? string.Empty,
 			PhoneNumber: PhoneEntry.Text?.Trim() ?? string.Empty,
-			PlanName: PlanPicker.SelectedItem?.ToString() ?? "شهري",
+			PlanId: selectedPlan?.Id ?? 0,
+			PlanName: selectedPlan?.Name ?? string.Empty,
 			StartDate: StartDatePicker.Date);
 
 		if (!memberDirectoryService.IsValidAddMemberRequest(request, out var validationMessage))
@@ -114,7 +186,17 @@ public partial class MainPage : ContentPage
 	{
 		NameEntry.Text = string.Empty;
 		PhoneEntry.Text = string.Empty;
-		PlanPicker.SelectedIndex = 0;
+		if (PlanPicker.Items.Count > 0)
+		{
+			PlanPicker.SelectedIndex = 0;
+		}
 		StartDatePicker.Date = DateTime.Today;
+	}
+
+	private sealed record FilterItem(int Id, string Name);
+
+	private sealed record PlanItem(int Id, string Name, string PriceText)
+	{
+		public string DisplayText => $"{Name} - {PriceText} ج.م";
 	}
 }

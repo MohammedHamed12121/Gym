@@ -9,6 +9,7 @@ using Microsoft.Data.Sqlite;
 public sealed class MemberDirectoryService
 {
 	private readonly string connectionString;
+	private readonly PlanService planService;
 
 	public MemberDirectoryService(string databasePath)
 	{
@@ -25,35 +26,37 @@ public sealed class MemberDirectoryService
 			DataSource = databasePath
 		}.ToString();
 
+		planService = new PlanService(databasePath);
+
 		InitializeDatabase();
 		SeedMembersIfEmpty();
 	}
 
 	public string DatabasePath { get; }
 
-	public IReadOnlyList<string> GetPlanNames()
-	{
-		return ["شهري", "ربع سنوي", "سنوي", "يومي"];
-	}
-
 	public int AddMember(AddMemberRequest request)
 	{
-		var plan = ParsePlan(request.PlanName);
+		var plan = planService.GetPlanById(request.PlanId)
+			?? throw new InvalidOperationException($"Plan with Id {request.PlanId} not found.");
+
+		var durationDays = GetPeriodDurationDays(plan.Period);
 		var startDate = request.StartDate.Date;
-		var endDate = startDate.AddDays(GetPlanDurationDays(plan));
+		var endDate = startDate.AddDays(durationDays);
 
 		using var connection = OpenConnection();
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			INSERT INTO Members (FullName, PhoneNumber, Plan, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt)
-			VALUES ($fullName, $phoneNumber, $plan, $startDate, $endDate, $createdAt, 0, NULL);
+			INSERT INTO Members (FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt)
+			VALUES ($fullName, $phoneNumber, $plan, $planId, $planName, $startDate, $endDate, $createdAt, 0, NULL);
 			SELECT last_insert_rowid();
 			""";
 
 		command.Parameters.AddWithValue("$fullName", request.FullName.Trim());
 		command.Parameters.AddWithValue("$phoneNumber", request.PhoneNumber.Trim());
-		command.Parameters.AddWithValue("$plan", (int)plan);
+		command.Parameters.AddWithValue("$plan", (int)MembershipPlan.Monthly);
+		command.Parameters.AddWithValue("$planId", request.PlanId);
+		command.Parameters.AddWithValue("$planName", request.PlanName);
 		command.Parameters.AddWithValue("$startDate", ToDatabaseDate(startDate));
 		command.Parameters.AddWithValue("$endDate", ToDatabaseDate(endDate));
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
@@ -125,7 +128,7 @@ public sealed class MemberDirectoryService
 			MemberIdText: $"رقم العضوية: {member.Id}",
 			Name: member.FullName,
 			Phone: member.PhoneNumber,
-			Plan: GetPlanName(member.Plan),
+			Plan: member.PlanName,
 			StartDateText: $"تاريخ البداية: {member.StartDate:dd MMMM yyyy}",
 			EndDateText: $"تاريخ الانتهاء: {member.EndDate:dd MMMM yyyy}",
 			CreatedAtText: $"تاريخ التسجيل: {member.CreatedAt:dd MMMM yyyy}",
@@ -147,6 +150,12 @@ public sealed class MemberDirectoryService
 		if (string.IsNullOrWhiteSpace(request.PhoneNumber))
 		{
 			validationMessage = "رقم الهاتف مطلوب.";
+			return false;
+		}
+
+		if (request.PlanId <= 0)
+		{
+			validationMessage = "الرجاء اختيار خطة.";
 			return false;
 		}
 
@@ -176,6 +185,8 @@ public sealed class MemberDirectoryService
 		command.ExecuteNonQuery();
 		AddColumnIfMissing(connection, "Members", "IsCanceled", "INTEGER NOT NULL DEFAULT 0");
 		AddColumnIfMissing(connection, "Members", "CanceledAt", "TEXT NULL");
+		AddColumnIfMissing(connection, "Members", "PlanId", "INTEGER NOT NULL DEFAULT 0");
+		AddColumnIfMissing(connection, "Members", "PlanName", "TEXT NOT NULL DEFAULT ''");
 	}
 
 	private void AddColumnIfMissing(SqliteConnection connection, string tableName, string columnName, string columnDefinition)
@@ -220,24 +231,37 @@ public sealed class MemberDirectoryService
 			return;
 		}
 
-		InsertSeedMember(connection, "أحمد حسن", "01012345678", MembershipPlan.Monthly, DateTime.Today.AddDays(-8));
-		InsertSeedMember(connection, "منى علي", "01176543210", MembershipPlan.Quarterly, DateTime.Today.AddDays(-70));
-		InsertSeedMember(connection, "عمر سمير", "01211112222", MembershipPlan.Monthly, DateTime.Today.AddDays(-28));
+		var plans = planService.GetAllPlans();
+		var monthlyPlan = plans.FirstOrDefault(p => p.PeriodName == "شهري");
+		var quarterlyPlan = plans.FirstOrDefault(p => p.PeriodName == "ربع سنوي");
+
+		var planId1 = monthlyPlan?.Id ?? 0;
+		var planId3 = quarterlyPlan?.Id ?? 0;
+		var planName1 = monthlyPlan?.Name ?? "شهري";
+		var planName3 = quarterlyPlan?.Name ?? "ربع سنوي";
+
+		InsertSeedMember(connection, "أحمد حسن", "01012345678", planId1, planName1, DateTime.Today.AddDays(-8));
+		InsertSeedMember(connection, "منى علي", "01176543210", planId3, planName3, DateTime.Today.AddDays(-70));
+		InsertSeedMember(connection, "عمر سمير", "01211112222", planId1, planName1, DateTime.Today.AddDays(-28));
 	}
 
-	private void InsertSeedMember(SqliteConnection connection, string fullName, string phoneNumber, MembershipPlan plan, DateTime startDate)
+	private void InsertSeedMember(SqliteConnection connection, string fullName, string phoneNumber, int planId, string planName, DateTime startDate)
 	{
 		using var command = connection.CreateCommand();
-		var endDate = startDate.Date.AddDays(GetPlanDurationDays(plan));
+		var plan = planService.GetPlanById(planId);
+		var durationDays = plan is not null ? GetPeriodDurationDays(plan.Period) : 30;
+		var endDate = startDate.Date.AddDays(durationDays);
 
 		command.CommandText = """
-			INSERT INTO Members (FullName, PhoneNumber, Plan, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt)
-			VALUES ($fullName, $phoneNumber, $plan, $startDate, $endDate, $createdAt, 0, NULL);
+			INSERT INTO Members (FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt)
+			VALUES ($fullName, $phoneNumber, $plan, $planId, $planName, $startDate, $endDate, $createdAt, 0, NULL);
 			""";
 
 		command.Parameters.AddWithValue("$fullName", fullName);
 		command.Parameters.AddWithValue("$phoneNumber", phoneNumber);
-		command.Parameters.AddWithValue("$plan", (int)plan);
+		command.Parameters.AddWithValue("$plan", (int)MembershipPlan.Monthly);
+		command.Parameters.AddWithValue("$planId", planId);
+		command.Parameters.AddWithValue("$planName", planName);
 		command.Parameters.AddWithValue("$startDate", ToDatabaseDate(startDate.Date));
 		command.Parameters.AddWithValue("$endDate", ToDatabaseDate(endDate));
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
@@ -250,7 +274,7 @@ public sealed class MemberDirectoryService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, FullName, PhoneNumber, Plan, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt
+			SELECT Id, FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt
 			FROM Members
 			ORDER BY Id DESC;
 			""";
@@ -266,11 +290,13 @@ public sealed class MemberDirectoryService
 				FullName = reader.GetString(1),
 				PhoneNumber = reader.GetString(2),
 				Plan = (MembershipPlan)reader.GetInt32(3),
-				StartDate = FromDatabaseDate(reader.GetString(4)),
-				EndDate = FromDatabaseDate(reader.GetString(5)),
-				CreatedAt = FromDatabaseDate(reader.GetString(6)),
-				IsCanceled = reader.GetInt32(7) == 1,
-				CanceledAt = reader.IsDBNull(8) ? null : FromDatabaseDate(reader.GetString(8))
+				PlanId = reader.IsDBNull(4) ? 0 : reader.GetInt32(4),
+				PlanName = reader.IsDBNull(5) ? string.Empty : reader.GetString(5),
+				StartDate = FromDatabaseDate(reader.GetString(6)),
+				EndDate = FromDatabaseDate(reader.GetString(7)),
+				CreatedAt = FromDatabaseDate(reader.GetString(8)),
+				IsCanceled = reader.GetInt32(9) == 1,
+				CanceledAt = reader.IsDBNull(10) ? null : FromDatabaseDate(reader.GetString(10))
 			});
 		}
 
@@ -299,7 +325,7 @@ public sealed class MemberDirectoryService
 		return string.IsNullOrWhiteSpace(search)
 			|| member.FullName.Contains(search, StringComparison.OrdinalIgnoreCase)
 			|| member.PhoneNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
-			|| GetPlanName(member.Plan).Contains(search, StringComparison.OrdinalIgnoreCase)
+			|| member.PlanName.Contains(search, StringComparison.OrdinalIgnoreCase)
 			|| GetStatusName(GetStatus(member)).Contains(search, StringComparison.OrdinalIgnoreCase);
 	}
 
@@ -313,7 +339,7 @@ public sealed class MemberDirectoryService
 			MemberIdText = $"رقم العضوية: {member.Id}",
 			Name = member.FullName,
 			Phone = member.PhoneNumber,
-			Plan = GetPlanName(member.Plan),
+			Plan = member.PlanName,
 			EndDateText = $"ينتهي في {member.EndDate:dd MMMM yyyy}",
 			Status = GetStatusName(status),
 			StatusColorHex = GetStatusColorHex(status),
@@ -336,39 +362,6 @@ public sealed class MemberDirectoryService
 		return member.EndDate <= DateTime.Today.AddDays(7)
 			? MembershipStatus.RenewSoon
 			: MembershipStatus.Active;
-	}
-
-	private static MembershipPlan ParsePlan(string planName)
-	{
-		return planName switch
-		{
-			"ربع سنوي" => MembershipPlan.Quarterly,
-			"سنوي" => MembershipPlan.Annual,
-			"يومي" => MembershipPlan.Daily,
-			_ => MembershipPlan.Monthly
-		};
-	}
-
-	private static string GetPlanName(MembershipPlan plan)
-	{
-		return plan switch
-		{
-			MembershipPlan.Quarterly => "ربع سنوي",
-			MembershipPlan.Annual => "سنوي",
-			MembershipPlan.Daily => "يومي",
-			_ => "شهري"
-		};
-	}
-
-	private static int GetPlanDurationDays(MembershipPlan plan)
-	{
-		return plan switch
-		{
-			MembershipPlan.Quarterly => 90,
-			MembershipPlan.Annual => 365,
-			MembershipPlan.Daily => 1,
-			_ => 30
-		};
 	}
 
 	private static string GetStatusName(MembershipStatus status)
@@ -413,6 +406,17 @@ public sealed class MemberDirectoryService
 		}
 
 		return $"متبقي {remainingDays} يوم";
+	}
+
+	private static int GetPeriodDurationDays(Period period)
+	{
+		return period switch
+		{
+			Period.Daily => 1,
+			Period.Quarter => 90,
+			Period.Year => 365,
+			_ => 30
+		};
 	}
 
 	private static string ToDatabaseDate(DateTime date)

@@ -8,7 +8,11 @@ public sealed class PlanListItem
 
 	public string Description { get; set; } = string.Empty;
 
+	public decimal Price { get; set; }
+
 	public string PriceText { get; set; } = string.Empty;
+
+	public int Period { get; set; }
 
 	public string PeriodName { get; set; } = string.Empty;
 
