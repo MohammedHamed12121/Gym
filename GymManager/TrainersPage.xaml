@@ -2,7 +2,6 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="GymManager.MauiView.TrainersPage"
-             Title="المدربين"
              FlowDirection="RightToLeft"
              BackgroundColor="#F6F7F9">
 
@@ -30,12 +29,7 @@
         </Style>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="Auto,*" Padding="24" RowSpacing="18">
-        <Label Text="المدربين"
-               FontSize="28"
-               FontAttributes="Bold"
-               TextColor="#18202B" />
-
+    <Grid RowDefinitions="*" Padding="24" RowSpacing="18">
         <Grid Grid.Row="1"
               ColumnDefinitions="340,*"
               RowDefinitions="Auto,*"
@@ -64,21 +58,44 @@
 
                         <Picker x:Name="SalaryTypePicker"
                                 Title="نوع الراتب"
-                                Style="{StaticResource FormPickerStyle}" />
+                                Style="{StaticResource FormPickerStyle}"
+                                SelectedIndexChanged="OnSalaryTypeChanged" />
 
-                        <Entry x:Name="SalaryPerMonthEntry"
-                               Placeholder="الراتب الشهري"
-                               Style="{StaticResource FormInputStyle}"
-                               Keyboard="Numeric" />
+                        <VerticalStackLayout x:Name="SalaryPerMonthSection" Spacing="0">
+                            <Entry x:Name="SalaryPerMonthEntry"
+                                   Placeholder="الراتب الشهري"
+                                   Style="{StaticResource FormInputStyle}"
+                                   Keyboard="Numeric" />
+                        </VerticalStackLayout>
 
-                        <Entry x:Name="SalaryPerMemberEntry"
-                               Placeholder="راتب لكل عضو"
-                               Style="{StaticResource FormInputStyle}"
-                               Keyboard="Numeric" />
+                        <VerticalStackLayout x:Name="SalaryPerMemberSection" Spacing="0">
+                            <Entry x:Name="SalaryPerMemberEntry"
+                                   Placeholder="راتب لكل عضو"
+                                   Style="{StaticResource FormInputStyle}"
+                                   Keyboard="Numeric" />
+                        </VerticalStackLayout>
+
+                        <Label Text="الخبرات" FontSize="13" TextColor="#647084" Margin="0,6,0,0" />
+                        <Editor x:Name="ExperiencesEditor"
+                                Placeholder="الخبرات (افصل بين كل خبرة بفاصلة)"
+                                TextColor="#000000"
+                                PlaceholderColor="#7B8794"
+                                BackgroundColor="#F8FAFC"
+                                HeightRequest="100"
+                                HorizontalTextAlignment="Start" />
+
+                        <Label Text="الدورات" FontSize="13" TextColor="#647084" Margin="0,6,0,0" />
+                        <Editor x:Name="CoursesEditor"
+                                Placeholder="الدورات (افصل بين كل دورة بفاصلة)"
+                                TextColor="#000000"
+                                PlaceholderColor="#7B8794"
+                                BackgroundColor="#F8FAFC"
+                                HeightRequest="100"
+                                HorizontalTextAlignment="Start" />
 
                         <DatePicker x:Name="StartDatePicker"
-                                    Format="dd MMMM yyyy"
-                                    Style="{StaticResource FormDatePickerStyle}" />
+                                     Format="dd MMMM yyyy"
+                                     Style="{StaticResource FormDatePickerStyle}" />
 
                         <Button Text="إضافة المدرب"
                                 BackgroundColor="#2563EB"
@@ -100,16 +117,6 @@
                     StrokeShape="RoundRectangle 8"
                     Padding="18">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="المدربين"
-                               FontSize="18"
-                               FontAttributes="Bold"
-                               TextColor="#18202B" />
-                        <Label Text="قائمة بجميع المدربين."
-                               FontSize="13"
-                               TextColor="#647084" />
-                    </VerticalStackLayout>
-
                     <SearchBar Grid.Row="1"
                                x:Name="TrainerSearchBar"
                                Placeholder="بحث بالاسم أو رقم المدرب"

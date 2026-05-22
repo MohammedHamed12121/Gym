@@ -30,18 +30,6 @@
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,*" Padding="24" RowSpacing="18">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <VerticalStackLayout Spacing="2">
-                <Label Text="إدارة الجيم"
-                       FontSize="28"
-                       FontAttributes="Bold"
-                       TextColor="#18202B" />
-                <Label Text="إدارة الأعضاء والاشتراكات والحضور والمدفوعات على جهاز واحد."
-                       FontSize="14"
-                       TextColor="#647084" />
-            </VerticalStackLayout>
-        </Grid>
-
         <Grid Grid.Row="1"
               ColumnDefinitions="320,*"
               RowDefinitions="Auto,*"

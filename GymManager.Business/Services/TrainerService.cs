@@ -37,8 +37,8 @@ public sealed class TrainerService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, SalaryType, SalaryPerMonth, SalaryPerMember, CreatedAt)
-			VALUES ($name, $yearsOfExperience, $startAt, $status, $salaryType, $salaryPerMonth, $salaryPerMember, $createdAt);
+			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, SalaryType, SalaryPerMonth, SalaryPerMember, Experiences, Courses, CreatedAt)
+			VALUES ($name, $yearsOfExperience, $startAt, $status, $salaryType, $salaryPerMonth, $salaryPerMember, $experiences, $courses, $createdAt);
 			SELECT last_insert_rowid();
 			""";
 
@@ -49,6 +49,8 @@ public sealed class TrainerService
 		command.Parameters.AddWithValue("$salaryType", (int)request.SalaryType);
 		command.Parameters.AddWithValue("$salaryPerMonth", request.SalaryPerMonth);
 		command.Parameters.AddWithValue("$salaryPerMember", request.SalaryPerMember);
+		command.Parameters.AddWithValue("$experiences", request.Experiences ?? string.Empty);
+		command.Parameters.AddWithValue("$courses", request.Courses ?? string.Empty);
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
 
 		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
@@ -178,8 +180,8 @@ public sealed class TrainerService
 			SalaryPerMonthText: trainer.SalaryPerMonth > 0 ? $"{trainer.SalaryPerMonth:F2} ج.م / شهرياً" : string.Empty,
 			SalaryPerMemberText: trainer.SalaryPerMember > 0 ? $"{trainer.SalaryPerMember:F2} ج.م / لكل عضو" : string.Empty,
 			Members: trainer.Members,
-			Experiences: trainer.Experiences,
-			Courses: trainer.Courses,
+			Experiences: FormatList(trainer.Experiences),
+			Courses: FormatList(trainer.Courses),
 			CanActivate: trainer.Status == TrainerStatus.NotActive);
 	}
 
@@ -228,6 +230,17 @@ public sealed class TrainerService
 			SalaryType.MonthlyPlusPerMember => salaryPerMonth + (salaryPerMember * memberCount),
 			_ => 0
 		};
+	}
+
+	private static string FormatList(string input)
+	{
+		if (string.IsNullOrWhiteSpace(input))
+		{
+			return string.Empty;
+		}
+
+		var items = input.Split('\r', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		return string.Join("\n", items.Select(item => $"• {item}"));
 	}
 
 	private void InitializeDatabase()

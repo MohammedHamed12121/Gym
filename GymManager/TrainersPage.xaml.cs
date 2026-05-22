@@ -37,6 +37,22 @@ public partial class TrainersPage : ContentPage
 		};
 		SalaryTypePicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("Name");
 		SalaryTypePicker.SelectedIndex = 0;
+		UpdateSalaryFieldsVisibility();
+	}
+
+	private void OnSalaryTypeChanged(object? sender, EventArgs e)
+	{
+		UpdateSalaryFieldsVisibility();
+	}
+
+	private void UpdateSalaryFieldsVisibility()
+	{
+		var salaryType = SalaryTypePicker.SelectedIndex >= 0
+			? (SalaryType)(SalaryTypePicker.SelectedItem as SalaryTypeItem)!.Id
+			: SalaryType.Monthly;
+
+		SalaryPerMonthSection.IsVisible = salaryType is SalaryType.Monthly or SalaryType.MonthlyPlusPerMember;
+		SalaryPerMemberSection.IsVisible = salaryType is SalaryType.PerMember or SalaryType.MonthlyPlusPerMember;
 	}
 
 	private void OnAddTrainerClicked(object sender, EventArgs e)
@@ -74,13 +90,18 @@ public partial class TrainersPage : ContentPage
 			}
 		}
 
+		var experiences = ExperiencesEditor.Text?.Trim();
+		var courses = CoursesEditor.Text?.Trim();
+
 		var request = new AddTrainerRequest(
 			Name: NameEntry.Text?.Trim() ?? string.Empty,
 			YearsOfExperience: years,
 			StartAt: StartDatePicker.Date,
 			SalaryType: salaryType,
 			SalaryPerMonth: salaryPerMonth,
-			SalaryPerMember: salaryPerMember);
+			SalaryPerMember: salaryPerMember,
+			Experiences: string.IsNullOrWhiteSpace(experiences) ? null : experiences,
+			Courses: string.IsNullOrWhiteSpace(courses) ? null : courses);
 
 		if (!trainerService.IsValidAddTrainerRequest(request, out var validationMessage))
 		{
@@ -141,6 +162,8 @@ public partial class TrainersPage : ContentPage
 	{
 		NameEntry.Text = string.Empty;
 		YearsEntry.Text = string.Empty;
+		ExperiencesEditor.Text = string.Empty;
+		CoursesEditor.Text = string.Empty;
 		SalaryPerMonthEntry.Text = string.Empty;
 		SalaryPerMemberEntry.Text = string.Empty;
 		SalaryTypePicker.SelectedIndex = 0;

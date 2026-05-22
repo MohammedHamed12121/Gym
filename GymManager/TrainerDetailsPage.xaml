@@ -2,7 +2,6 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="GymManager.MauiView.TrainerDetailsPage"
-             Title="بيانات المدرب"
              FlowDirection="RightToLeft"
              BackgroundColor="#F6F7F9">
 
@@ -87,11 +86,6 @@
                     <BoxView HeightRequest="1" Color="#E6EBF1" />
 
                     <VerticalStackLayout Spacing="6">
-                        <Label Text="الأعضاء" FontSize="13" TextColor="#647084" />
-                        <Label Text="{Binding Members}" FontSize="16" TextColor="#18202B" />
-                    </VerticalStackLayout>
-
-                    <VerticalStackLayout Spacing="6">
                         <Label Text="الخبرات" FontSize="13" TextColor="#647084" />
                         <Label Text="{Binding Experiences}" FontSize="16" TextColor="#18202B" />
                     </VerticalStackLayout>
@@ -99,6 +93,11 @@
                     <VerticalStackLayout Spacing="6">
                         <Label Text="الدورات" FontSize="13" TextColor="#647084" />
                         <Label Text="{Binding Courses}" FontSize="16" TextColor="#18202B" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="الأعضاء" FontSize="13" TextColor="#647084" />
+                        <Label Text="{Binding Members}" FontSize="16" TextColor="#18202B" />
                     </VerticalStackLayout>
 
                     <Button x:Name="ActivateButton"

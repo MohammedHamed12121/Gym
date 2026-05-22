@@ -8,4 +8,6 @@ public sealed record AddTrainerRequest(
 	DateTime StartAt,
 	SalaryType SalaryType,
 	decimal SalaryPerMonth,
-	decimal SalaryPerMember);
+	decimal SalaryPerMember,
+	string? Experiences,
+	string? Courses);
