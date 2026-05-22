@@ -29,7 +29,6 @@ public sealed class MemberDirectoryService
 		planService = new PlanService(databasePath);
 
 		InitializeDatabase();
-		SeedMembersIfEmpty();
 	}
 
 	public string DatabasePath { get; }
@@ -218,53 +217,19 @@ public sealed class MemberDirectoryService
 		return false;
 	}
 
-	private void SeedMembersIfEmpty()
+	public void ClearAllData()
 	{
 		using var connection = OpenConnection();
-
-		using var countCommand = connection.CreateCommand();
-		countCommand.CommandText = "SELECT COUNT(*) FROM Members;";
-
-		var memberCount = Convert.ToInt32(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
-		if (memberCount > 0)
-		{
-			return;
-		}
-
-		var plans = planService.GetAllPlans();
-		var monthlyPlan = plans.FirstOrDefault(p => p.PeriodName == "شهري");
-		var quarterlyPlan = plans.FirstOrDefault(p => p.PeriodName == "ربع سنوي");
-
-		var planId1 = monthlyPlan?.Id ?? 0;
-		var planId3 = quarterlyPlan?.Id ?? 0;
-		var planName1 = monthlyPlan?.Name ?? "شهري";
-		var planName3 = quarterlyPlan?.Name ?? "ربع سنوي";
-
-		InsertSeedMember(connection, "أحمد حسن", "01012345678", planId1, planName1, DateTime.Today.AddDays(-8));
-		InsertSeedMember(connection, "منى علي", "01176543210", planId3, planName3, DateTime.Today.AddDays(-70));
-		InsertSeedMember(connection, "عمر سمير", "01211112222", planId1, planName1, DateTime.Today.AddDays(-28));
-	}
-
-	private void InsertSeedMember(SqliteConnection connection, string fullName, string phoneNumber, int planId, string planName, DateTime startDate)
-	{
 		using var command = connection.CreateCommand();
-		var plan = planService.GetPlanById(planId);
-		var durationDays = plan is not null ? GetPeriodDurationDays(plan.Period) : 30;
-		var endDate = startDate.Date.AddDays(durationDays);
 
 		command.CommandText = """
-			INSERT INTO Members (FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt)
-			VALUES ($fullName, $phoneNumber, $plan, $planId, $planName, $startDate, $endDate, $createdAt, 0, NULL);
+			DELETE FROM Attendance;
+			DELETE FROM Members;
+			DELETE FROM Trainers;
+			DELETE FROM Plans;
+			DELETE FROM PlanTypes;
 			""";
 
-		command.Parameters.AddWithValue("$fullName", fullName);
-		command.Parameters.AddWithValue("$phoneNumber", phoneNumber);
-		command.Parameters.AddWithValue("$plan", (int)MembershipPlan.Monthly);
-		command.Parameters.AddWithValue("$planId", planId);
-		command.Parameters.AddWithValue("$planName", planName);
-		command.Parameters.AddWithValue("$startDate", ToDatabaseDate(startDate.Date));
-		command.Parameters.AddWithValue("$endDate", ToDatabaseDate(endDate));
-		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
 		command.ExecuteNonQuery();
 	}
 

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="GymManager.MauiView.SettingsPage"
+             FlowDirection="RightToLeft"
+             BackgroundColor="#F6F7F9">
+
+    <ScrollView>
+        <Grid Padding="24" RowDefinitions="Auto,Auto" RowSpacing="18">
+            <Label Text="الإعدادات"
+                   FontSize="28"
+                   FontAttributes="Bold"
+                   TextColor="#18202B" />
+
+            <Border Grid.Row="1"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#DDE3EA"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="22">
+                <VerticalStackLayout Spacing="18">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="مسح جميع البيانات"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="#18202B" />
+                        <Label Text="سيتم حذف جميع الأعضاء، الحضور، الخطط، أنواع الخطط، والمدربين. لا يمكن التراجع عن هذا الإجراء."
+                               FontSize="13"
+                               TextColor="#647084" />
+                    </VerticalStackLayout>
+
+                    <Button Text="مسح جميع البيانات"
+                            BackgroundColor="#C2410C"
+                            TextColor="#FFFFFF"
+                            CornerRadius="6"
+                            Clicked="OnClearAllDataClicked" />
+
+                    <Label x:Name="FormMessageLabel"
+                           TextColor="#22A06B"
+                           FontSize="13" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </ScrollView>
+</ContentPage>

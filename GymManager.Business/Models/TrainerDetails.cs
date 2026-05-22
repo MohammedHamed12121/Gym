@@ -16,4 +16,5 @@ public sealed record TrainerDetails(
 	string Members,
 	string Experiences,
 	string Courses,
+	string PlanTypeName,
 	bool CanActivate);

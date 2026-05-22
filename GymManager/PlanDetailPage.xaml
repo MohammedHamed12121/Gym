@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="GymManager.MauiView.PlanDetailPage"
+             Title="تفاصيل الخطة"
+             FlowDirection="RightToLeft"
+             BackgroundColor="#F6F7F9">
+
+    <ScrollView>
+        <Grid Padding="24" RowDefinitions="Auto,Auto" RowSpacing="18">
+            <Label Text="تفاصيل الخطة"
+                   FontSize="28"
+                   FontAttributes="Bold"
+                   TextColor="#18202B" />
+
+            <Border x:Name="DetailsPanel"
+                    Grid.Row="1"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#DDE3EA"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="22">
+                <VerticalStackLayout Spacing="18">
+                    <Grid ColumnDefinitions="*,*"
+                          RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                          ColumnSpacing="16"
+                          RowSpacing="16">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="اسم الخطة" FontSize="13" TextColor="#647084" />
+                            <Label Text="{Binding Name}" FontSize="20" FontAttributes="Bold" TextColor="#18202B" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="6">
+                            <Label Text="الحالة" FontSize="13" TextColor="#647084" />
+                            <Border BackgroundColor="{Binding StatusColorHex}"
+                                    Stroke="Transparent"
+                                    StrokeShape="RoundRectangle 6"
+                                    Padding="10,6"
+                                    HorizontalOptions="Start">
+                                <Label Text="{Binding Status}"
+                                       TextColor="#FFFFFF"
+                                       FontSize="13"
+                                       FontAttributes="Bold" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Row="1" Spacing="6">
+                            <Label Text="السعر" FontSize="13" TextColor="#647084" />
+                            <Label Text="{Binding PriceText, StringFormat='{0} ج.م'}" FontSize="18" FontAttributes="Bold" TextColor="#2563EB" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="6">
+                            <Label Text="المدة" FontSize="13" TextColor="#647084" />
+                            <Label Text="{Binding PeriodName}" FontSize="18" TextColor="#18202B" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Row="2" Spacing="6">
+                            <Label Text="نوع الخطة" FontSize="13" TextColor="#647084" />
+                            <Label Text="{Binding PlanTypeName}" FontSize="16" TextColor="#18202B" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <BoxView HeightRequest="1" Color="#E6EBF1" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowSpacing="16">
+                        <Border BackgroundColor="#EEF2FF"
+                                Stroke="Transparent"
+                                StrokeShape="RoundRectangle 8"
+                                Padding="16">
+                            <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
+                                <Label Text="{Binding MemberCount}"
+                                       FontSize="32"
+                                       FontAttributes="Bold"
+                                       TextColor="#2563EB"
+                                       HorizontalTextAlignment="Center" />
+                                <Label Text="الأعضاء"
+                                       FontSize="13"
+                                       TextColor="#647084"
+                                       HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Grid.Column="1"
+                                BackgroundColor="#F0FDF4"
+                                Stroke="Transparent"
+                                StrokeShape="RoundRectangle 8"
+                                Padding="16">
+                            <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
+                                <Label Text="{Binding TrainerCount}"
+                                       FontSize="32"
+                                       FontAttributes="Bold"
+                                       TextColor="#22A06B"
+                                       HorizontalTextAlignment="Center" />
+                                <Label Text="المدربين"
+                                       FontSize="13"
+                                       TextColor="#647084"
+                                       HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+
+                    <BoxView HeightRequest="1" Color="#E6EBF1" />
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="الوصف" FontSize="13" TextColor="#647084" />
+                        <Label Text="{Binding Description}" FontSize="16" TextColor="#18202B" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+
+                    <Button Text="رجوع"
+                            BackgroundColor="#2563EB"
+                            TextColor="#FFFFFF"
+                            CornerRadius="6"
+                            Clicked="OnBackClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border x:Name="NotFoundPanel"
+                    Grid.Row="1"
+                    IsVisible="False"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#DDE3EA"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="24">
+                <VerticalStackLayout Spacing="12" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Label Text="لم يتم العثور على الخطة"
+                           FontSize="20"
+                           FontAttributes="Bold"
+                           TextColor="#18202B"
+                           HorizontalTextAlignment="Center" />
+                    <Button Text="رجوع"
+                            BackgroundColor="#2563EB"
+                            TextColor="#FFFFFF"
+                            CornerRadius="6"
+                            Clicked="OnBackClicked" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </ScrollView>
+</ContentPage>

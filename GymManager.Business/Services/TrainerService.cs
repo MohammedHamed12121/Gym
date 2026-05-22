@@ -37,8 +37,8 @@ public sealed class TrainerService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, SalaryType, SalaryPerMonth, SalaryPerMember, Experiences, Courses, CreatedAt)
-			VALUES ($name, $yearsOfExperience, $startAt, $status, $salaryType, $salaryPerMonth, $salaryPerMember, $experiences, $courses, $createdAt);
+			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, SalaryType, SalaryPerMonth, SalaryPerMember, Experiences, Courses, PlanTypeId, CreatedAt)
+			VALUES ($name, $yearsOfExperience, $startAt, $status, $salaryType, $salaryPerMonth, $salaryPerMember, $experiences, $courses, $planTypeId, $createdAt);
 			SELECT last_insert_rowid();
 			""";
 
@@ -51,6 +51,7 @@ public sealed class TrainerService
 		command.Parameters.AddWithValue("$salaryPerMember", request.SalaryPerMember);
 		command.Parameters.AddWithValue("$experiences", request.Experiences ?? string.Empty);
 		command.Parameters.AddWithValue("$courses", request.Courses ?? string.Empty);
+		command.Parameters.AddWithValue("$planTypeId", request.PlanTypeId);
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
 
 		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
@@ -81,9 +82,11 @@ public sealed class TrainerService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, Name, YearsOfExperience, Status, SalaryType, SalaryPerMonth, SalaryPerMember, Members, Experiences, Courses
-			FROM Trainers
-			ORDER BY Id DESC;
+			SELECT t.Id, t.Name, t.YearsOfExperience, t.Status, t.SalaryType, t.SalaryPerMonth, t.SalaryPerMember, t.Members, t.Experiences, t.Courses, t.PlanTypeId,
+				   COALESCE(pt.Name, '') AS PlanTypeName
+			FROM Trainers t
+			LEFT JOIN PlanTypes pt ON pt.Id = t.PlanTypeId
+			ORDER BY t.Id DESC;
 			""";
 
 		using var reader = command.ExecuteReader();
@@ -98,6 +101,7 @@ public sealed class TrainerService
 			var members = reader.IsDBNull(7) ? string.Empty : reader.GetString(7);
 			var memberCount = string.IsNullOrWhiteSpace(members) ? 0 : members.Split(',', StringSplitOptions.RemoveEmptyEntries).Length;
 			var salaryTotal = CalculateSalaryTotal(salaryType, salaryPerMonth, salaryPerMember, memberCount);
+			var planTypeId = reader.GetInt32(10);
 
 			var id = reader.GetInt32(0);
 			items.Add(new TrainerListItem
@@ -111,7 +115,9 @@ public sealed class TrainerService
 				MemberCount = memberCount.ToString(),
 				Status = GetStatusName(status),
 				StatusColorHex = GetStatusColorHex(status),
-				IsActive = status == TrainerStatus.Active
+				IsActive = status == TrainerStatus.Active,
+				PlanTypeId = planTypeId,
+				PlanTypeName = reader.GetString(11)
 			});
 		}
 
@@ -124,7 +130,7 @@ public sealed class TrainerService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, Name, YearsOfExperience, StartAt, Status, ActiveAt, SalaryType, SalaryPerMonth, SalaryPerMember, Members, Experiences, Courses, CreatedAt
+			SELECT Id, Name, YearsOfExperience, StartAt, Status, ActiveAt, SalaryType, SalaryPerMonth, SalaryPerMember, Members, Experiences, Courses, PlanTypeId, CreatedAt
 			FROM Trainers
 			WHERE Id = $id;
 			""";
@@ -151,7 +157,8 @@ public sealed class TrainerService
 			Members = reader.IsDBNull(9) ? string.Empty : reader.GetString(9),
 			Experiences = reader.IsDBNull(10) ? string.Empty : reader.GetString(10),
 			Courses = reader.IsDBNull(11) ? string.Empty : reader.GetString(11),
-			CreatedAt = FromDatabaseDate(reader.GetString(12))
+			PlanTypeId = reader.GetInt32(12),
+			CreatedAt = FromDatabaseDate(reader.GetString(13))
 		};
 	}
 
@@ -165,6 +172,9 @@ public sealed class TrainerService
 
 		var memberCount = string.IsNullOrWhiteSpace(trainer.Members) ? 0 : trainer.Members.Split(',', StringSplitOptions.RemoveEmptyEntries).Length;
 		var salaryTotal = CalculateSalaryTotal(trainer.SalaryType, trainer.SalaryPerMonth, trainer.SalaryPerMember, memberCount);
+
+		var planType = new PlanTypeService(DatabasePath).GetPlanTypeById(trainer.PlanTypeId);
+		var planTypeName = planType?.Name ?? string.Empty;
 
 		return new TrainerDetails(
 			Id: trainer.Id,
@@ -182,6 +192,7 @@ public sealed class TrainerService
 			Members: trainer.Members,
 			Experiences: FormatList(trainer.Experiences),
 			Courses: FormatList(trainer.Courses),
+			PlanTypeName: planTypeName,
 			CanActivate: trainer.Status == TrainerStatus.NotActive);
 	}
 
@@ -262,11 +273,22 @@ public sealed class TrainerService
 				Members TEXT NOT NULL DEFAULT '',
 				Experiences TEXT NOT NULL DEFAULT '',
 				Courses TEXT NOT NULL DEFAULT '',
+				PlanTypeId INTEGER NOT NULL,
 				CreatedAt TEXT NOT NULL
 			);
 			""";
 
 		command.ExecuteNonQuery();
+
+		try
+		{
+			using var alterCommand = connection.CreateCommand();
+			alterCommand.CommandText = "ALTER TABLE Trainers ADD COLUMN PlanTypeId INTEGER NOT NULL DEFAULT 0;";
+			alterCommand.ExecuteNonQuery();
+		}
+		catch (SqliteException)
+		{
+		}
 	}
 
 	private SqliteConnection OpenConnection()

@@ -109,7 +109,9 @@ public sealed class PlanService
 
 		command.CommandText = """
 			SELECT p.Id, p.Name, p.Description, p.Price, p.Period, p.PlanTypeId, p.Status, p.CreatedAt,
-				   pt.Name AS PlanTypeName
+				   pt.Name AS PlanTypeName,
+				   (SELECT COUNT(*) FROM Trainers t WHERE t.PlanTypeId = p.PlanTypeId) AS TrainerCount,
+				   (SELECT COUNT(*) FROM Members m WHERE m.PlanId = p.Id) AS MemberCount
 			FROM Plans p
 			LEFT JOIN PlanTypes pt ON pt.Id = p.PlanTypeId
 			ORDER BY p.Id DESC;
@@ -134,6 +136,8 @@ public sealed class PlanService
 				Period = (int)period,
 				PeriodName = GetPeriodName(period),
 				PlanTypeName = reader.IsDBNull(8) ? string.Empty : reader.GetString(8),
+				TrainerCount = reader.GetInt32(9),
+				MemberCount = reader.GetInt32(10),
 				Status = GetStatusName(status),
 				StatusColorHex = GetStatusColorHex(status),
 				IsActive = status == PlanStatus.Active
@@ -172,6 +176,47 @@ public sealed class PlanService
 			PlanTypeId = reader.GetInt32(5),
 			Status = (PlanStatus)reader.GetInt32(6),
 			CreatedAt = DateTime.Parse(reader.GetString(7), CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind)
+		};
+	}
+
+	public PlanDetails? GetPlanDetails(int planId)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			SELECT p.Id, p.Name, p.Description, p.Price, p.Period, p.PlanTypeId, p.Status,
+				   pt.Name AS PlanTypeName,
+				   (SELECT COUNT(*) FROM Trainers t WHERE t.PlanTypeId = p.PlanTypeId) AS TrainerCount,
+				   (SELECT COUNT(*) FROM Members m WHERE m.PlanId = p.Id) AS MemberCount
+			FROM Plans p
+			LEFT JOIN PlanTypes pt ON pt.Id = p.PlanTypeId
+			WHERE p.Id = $id;
+			""";
+
+		command.Parameters.AddWithValue("$id", planId);
+
+		using var reader = command.ExecuteReader();
+		if (!reader.Read())
+		{
+			return null;
+		}
+
+		var period = (Period)reader.GetInt32(4);
+		var status = (PlanStatus)reader.GetInt32(6);
+
+		return new PlanDetails
+		{
+			Id = reader.GetInt32(0),
+			Name = reader.GetString(1),
+			Description = reader.GetString(2),
+			PriceText = reader.GetDecimal(3).ToString("F2", CultureInfo.InvariantCulture),
+			PeriodName = GetPeriodName(period),
+			PlanTypeName = reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
+			Status = GetStatusName(status),
+			StatusColorHex = GetStatusColorHex(status),
+			TrainerCount = reader.GetInt32(8),
+			MemberCount = reader.GetInt32(9)
 		};
 	}
 
@@ -244,6 +289,16 @@ public sealed class PlanService
 
 		command.ExecuteNonQuery();
 		AddColumnIfMissing(connection, "Plans", "Period", "INTEGER NOT NULL DEFAULT 1");
+
+		try
+		{
+			using var alterCommand = connection.CreateCommand();
+			alterCommand.CommandText = "ALTER TABLE Trainers ADD COLUMN PlanTypeId INTEGER NOT NULL DEFAULT 0;";
+			alterCommand.ExecuteNonQuery();
+		}
+		catch (SqliteException)
+		{
+		}
 	}
 
 	private void AddColumnIfMissing(SqliteConnection connection, string tableName, string columnName, string columnDefinition)

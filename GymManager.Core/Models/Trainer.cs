@@ -28,5 +28,7 @@ public sealed class Trainer
 
 	public SalaryType SalaryType { get; set; }
 
+	public int PlanTypeId { get; set; }
+
 	public DateTime CreatedAt { get; set; } = DateTime.Now;
 }

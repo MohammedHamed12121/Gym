@@ -26,7 +26,6 @@ public sealed class PlanTypeService
 		}.ToString();
 
 		InitializeDatabase();
-		SeedPlanTypesIfEmpty();
 	}
 
 	public string DatabasePath { get; }
@@ -106,6 +105,29 @@ public sealed class PlanTypeService
 		command.ExecuteNonQuery();
 	}
 
+	public PlanType? GetPlanTypeById(int planTypeId)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = "SELECT Id, Name, Status, CreatedAt FROM PlanTypes WHERE Id = $id;";
+		command.Parameters.AddWithValue("$id", planTypeId);
+
+		using var reader = command.ExecuteReader();
+		if (!reader.Read())
+		{
+			return null;
+		}
+
+		return new PlanType
+		{
+			Id = reader.GetInt32(0),
+			Name = reader.GetString(1),
+			Status = (PlanTypeStatus)reader.GetInt32(2),
+			CreatedAt = DateTime.Parse(reader.GetString(3), CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind)
+		};
+	}
+
 	public bool IsValidAddPlanTypeRequest(AddPlanTypeRequest request, out string validationMessage)
 	{
 		if (string.IsNullOrWhiteSpace(request.Name))
@@ -132,40 +154,6 @@ public sealed class PlanTypeService
 			);
 			""";
 
-		command.ExecuteNonQuery();
-	}
-
-	private void SeedPlanTypesIfEmpty()
-	{
-		using var connection = OpenConnection();
-
-		using var countCommand = connection.CreateCommand();
-		countCommand.CommandText = "SELECT COUNT(*) FROM PlanTypes;";
-
-		var count = Convert.ToInt32(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
-		if (count > 0)
-		{
-			return;
-		}
-
-		InsertSeedPlanType(connection, "شهري");
-		InsertSeedPlanType(connection, "ربع سنوي");
-		InsertSeedPlanType(connection, "سنوي");
-		InsertSeedPlanType(connection, "يومي");
-	}
-
-	private void InsertSeedPlanType(SqliteConnection connection, string name)
-	{
-		using var command = connection.CreateCommand();
-
-		command.CommandText = """
-			INSERT INTO PlanTypes (Name, Status, CreatedAt)
-			VALUES ($name, $status, $createdAt);
-			""";
-
-		command.Parameters.AddWithValue("$name", name);
-		command.Parameters.AddWithValue("$status", (int)PlanTypeStatus.Active);
-		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
 		command.ExecuteNonQuery();
 	}
 

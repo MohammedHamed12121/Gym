@@ -103,7 +103,7 @@
                     StrokeShape="RoundRectangle 8"
                     Padding="18">
                 <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
-                    <HorizontalStackLayout Grid.Row="1" Spacing="8">
+                    <HorizontalStackLayout Spacing="8">
                         <Label Text="تصفية بالمدة:"
                                FontSize="13"
                                TextColor="#647084"
@@ -117,7 +117,7 @@
                                 SelectedIndexChanged="OnPeriodFilterChanged" />
                     </HorizontalStackLayout>
 
-                    <SearchBar Grid.Row="2"
+                    <SearchBar Grid.Row="1"
                                x:Name="PlanSearchBar"
                                Placeholder="بحث بالاسم"
                                TextColor="#000000"
@@ -127,7 +127,7 @@
                                TextChanged="OnPlanSearchTextChanged" />
 
                     <CollectionView x:Name="PlansCollection"
-                                    Grid.Row="3"
+                                    Grid.Row="2"
                                     SelectionMode="None">
                         <CollectionView.EmptyView>
                             <Grid Padding="24">
@@ -189,8 +189,38 @@
 
                                         <BoxView Grid.Row="2" HeightRequest="1" Color="#E6EBF1" />
 
-                                        <HorizontalStackLayout Grid.Row="3" Spacing="6">
-                                            <Button Text="تعديل"
+                                        <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+                                            <HorizontalStackLayout Spacing="10">
+                                                <Label FontSize="12" TextColor="#647084">
+                                                    <Label.FormattedText>
+                                                        <FormattedString>
+                                                            <Span Text="المدربين: " />
+                                                            <Span Text="{Binding TrainerCount}" FontAttributes="Bold" />
+                                                        </FormattedString>
+                                                    </Label.FormattedText>
+                                                </Label>
+                                                <Label FontSize="12" TextColor="#647084">
+                                                    <Label.FormattedText>
+                                                        <FormattedString>
+                                                            <Span Text="الأعضاء: " />
+                                                            <Span Text="{Binding MemberCount}" FontAttributes="Bold" />
+                                                        </FormattedString>
+                                                    </Label.FormattedText>
+                                                </Label>
+                                            </HorizontalStackLayout>
+
+                                            <Button Grid.Column="1"
+                                                    Text="تفاصيل"
+                                                    FontSize="11"
+                                                    Padding="8,4"
+                                                    BackgroundColor="#0891B2"
+                                                    TextColor="#FFFFFF"
+                                                    CornerRadius="4"
+                                                    HeightRequest="30"
+                                                    Clicked="OnPlanDetailsClicked" />
+
+                                            <Button Grid.Column="2"
+                                                    Text="تعديل"
                                                     FontSize="11"
                                                     Padding="8,4"
                                                     BackgroundColor="#2563EB"
@@ -199,7 +229,8 @@
                                                     HeightRequest="30"
                                                     Clicked="OnEditPlanClicked" />
 
-                                            <Button Text="نسخ"
+                                            <Button Grid.Column="3"
+                                                    Text="نسخ"
                                                     FontSize="11"
                                                     Padding="8,4"
                                                     BackgroundColor="#B7791F"
@@ -208,7 +239,8 @@
                                                     HeightRequest="30"
                                                     Clicked="OnDuplicatePlanClicked" />
 
-                                            <Button Text="تعطيل"
+                                            <Button Grid.Column="4"
+                                                    Text="تعطيل"
                                                     FontSize="11"
                                                     Padding="8,4"
                                                     BackgroundColor="#6B7280"
@@ -226,7 +258,8 @@
                                                 </Button.Triggers>
                                             </Button>
 
-                                            <Button Text="حذف"
+                                            <Button Grid.Column="5"
+                                                    Text="حذف"
                                                     FontSize="11"
                                                     Padding="8,4"
                                                     BackgroundColor="#C2410C"
@@ -234,7 +267,7 @@
                                                     CornerRadius="4"
                                                     HeightRequest="30"
                                                     Clicked="OnDeletePlanClicked" />
-                                        </HorizontalStackLayout>
+                                        </Grid>
                                     </Grid>
                                 </Border>
                             </DataTemplate>

@@ -9,6 +9,8 @@ public partial class TrainersPage : ContentPage
 {
 	private readonly TrainerService trainerService = new(
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
+	private readonly PlanTypeService planTypeService = new(
+		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly ObservableCollection<TrainerListItem> trainerItems = [];
 	private readonly List<TrainerListItem> allTrainers = [];
 
@@ -18,12 +20,12 @@ public partial class TrainersPage : ContentPage
 		TrainersCollection.ItemsSource = trainerItems;
 		LoadSalaryTypes();
 		StartDatePicker.Date = DateTime.Today;
-		RefreshTrainers();
 	}
 
 	protected override void OnAppearing()
 	{
 		base.OnAppearing();
+		LoadPlans();
 		RefreshTrainers();
 	}
 
@@ -53,6 +55,31 @@ public partial class TrainersPage : ContentPage
 
 		SalaryPerMonthSection.IsVisible = salaryType is SalaryType.Monthly or SalaryType.MonthlyPlusPerMember;
 		SalaryPerMemberSection.IsVisible = salaryType is SalaryType.PerMember or SalaryType.MonthlyPlusPerMember;
+	}
+
+	private void LoadPlans()
+	{
+		var planTypes = planTypeService.GetAllPlanTypes().Where(p => p.IsActive).ToList();
+		PlanTypePicker.ItemsSource = planTypes.Select(p => new PlanTypeItem(p.Id, p.Name)).ToList();
+		PlanTypePicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("Name");
+		if (PlanTypePicker.Items.Count > 0)
+		{
+			PlanTypePicker.SelectedIndex = 0;
+		}
+
+		var filterItems = planTypes.Select(p => new PlanTypeItem(p.Id, p.Name)).ToList();
+		filterItems.Insert(0, new PlanTypeItem(-1, "الكل"));
+		PlanTypeFilterPicker.ItemsSource = filterItems;
+		PlanTypeFilterPicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("Name");
+		if (PlanTypeFilterPicker.Items.Count > 0)
+		{
+			PlanTypeFilterPicker.SelectedIndex = 0;
+		}
+	}
+
+	private void OnPlanFilterChanged(object? sender, EventArgs e)
+	{
+		ApplyFilters();
 	}
 
 	private void OnAddTrainerClicked(object sender, EventArgs e)
@@ -93,6 +120,8 @@ public partial class TrainersPage : ContentPage
 		var experiences = ExperiencesEditor.Text?.Trim();
 		var courses = CoursesEditor.Text?.Trim();
 
+		var planTypeId = (PlanTypePicker.SelectedItem as PlanTypeItem)!.Id;
+
 		var request = new AddTrainerRequest(
 			Name: NameEntry.Text?.Trim() ?? string.Empty,
 			YearsOfExperience: years,
@@ -101,7 +130,8 @@ public partial class TrainersPage : ContentPage
 			SalaryPerMonth: salaryPerMonth,
 			SalaryPerMember: salaryPerMember,
 			Experiences: string.IsNullOrWhiteSpace(experiences) ? null : experiences,
-			Courses: string.IsNullOrWhiteSpace(courses) ? null : courses);
+			Courses: string.IsNullOrWhiteSpace(courses) ? null : courses,
+			PlanTypeId: planTypeId);
 
 		if (!trainerService.IsValidAddTrainerRequest(request, out var validationMessage))
 		{
@@ -117,22 +147,30 @@ public partial class TrainersPage : ContentPage
 		FormMessageLabel.Text = "تمت إضافة المدرب.";
 	}
 
-	private void OnTrainerSearchTextChanged(object sender, TextChangedEventArgs e)
+	private void ApplyFilters()
 	{
-		var search = e.NewTextValue?.Trim() ?? string.Empty;
+		var selectedPlanTypeId = PlanTypeFilterPicker.SelectedIndex >= 0
+			? (PlanTypeFilterPicker.SelectedItem as PlanTypeItem)!.Id
+			: -1;
+		var search = TrainerSearchBar.Text?.Trim() ?? string.Empty;
+
 		trainerItems.Clear();
 		foreach (var item in allTrainers)
 		{
-			if (string.IsNullOrWhiteSpace(search))
-			{
-				trainerItems.Add(item);
-			}
-			else if (item.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-					 item.Id.ToString().Contains(search, StringComparison.OrdinalIgnoreCase))
+			var matchesPlanType = selectedPlanTypeId < 0 || item.PlanTypeId == selectedPlanTypeId;
+			var matchesSearch = string.IsNullOrWhiteSpace(search) ||
+				item.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+				item.Id.ToString().Contains(search, StringComparison.OrdinalIgnoreCase);
+			if (matchesPlanType && matchesSearch)
 			{
 				trainerItems.Add(item);
 			}
 		}
+	}
+
+	private void OnTrainerSearchTextChanged(object sender, TextChangedEventArgs e)
+	{
+		ApplyFilters();
 	}
 
 	private async void OnTrainerSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -146,18 +184,6 @@ public partial class TrainersPage : ContentPage
 		await Shell.Current.GoToAsync($"{nameof(TrainerDetailsPage)}?trainerId={trainer.Id}");
 	}
 
-	private void RefreshTrainers()
-	{
-		allTrainers.Clear();
-		allTrainers.AddRange(trainerService.GetAllTrainers());
-		TrainerSearchBar.Text = string.Empty;
-		trainerItems.Clear();
-		foreach (var item in allTrainers)
-		{
-			trainerItems.Add(item);
-		}
-	}
-
 	private void ClearForm()
 	{
 		NameEntry.Text = string.Empty;
@@ -167,8 +193,22 @@ public partial class TrainersPage : ContentPage
 		SalaryPerMonthEntry.Text = string.Empty;
 		SalaryPerMemberEntry.Text = string.Empty;
 		SalaryTypePicker.SelectedIndex = 0;
+		if (PlanTypePicker.Items.Count > 0)
+		{
+			PlanTypePicker.SelectedIndex = 0;
+		}
 		StartDatePicker.Date = DateTime.Today;
 	}
 
+	private void RefreshTrainers()
+	{
+		allTrainers.Clear();
+		allTrainers.AddRange(trainerService.GetAllTrainers());
+		TrainerSearchBar.Text = string.Empty;
+		ApplyFilters();
+	}
+
 	private sealed record SalaryTypeItem(int Id, string Name);
+
+	private sealed record PlanTypeItem(int Id, string Name);
 }

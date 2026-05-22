@@ -65,4 +65,12 @@
             Route="TrainersPage" />
     </FlyoutItem>
 
+    <FlyoutItem Title="الإعدادات"
+                Route="Settings"
+                FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent
+            ContentTemplate="{DataTemplate local:SettingsPage}"
+            Route="SettingsPage" />
+    </FlyoutItem>
+
 </Shell>

@@ -253,6 +253,16 @@ public partial class PlanPage : ContentPage
 		ClearForm();
 	}
 
+	private async void OnPlanDetailsClicked(object sender, EventArgs e)
+	{
+		if (sender is not Button button || button.BindingContext is not PlanListItem item)
+		{
+			return;
+		}
+
+		await Shell.Current.GoToAsync($"{nameof(PlanDetailPage)}?planId={item.Id}");
+	}
+
 	private async void OnDeletePlanClicked(object sender, EventArgs e)
 	{
 		if (sender is not Button button || button.BindingContext is not PlanListItem item)
@@ -300,6 +310,7 @@ public partial class PlanPage : ContentPage
 		allPlans.AddRange(planService.GetAllPlans());
 		PlanSearchBar.Text = string.Empty;
 		PeriodFilterPicker.SelectedIndex = 0;
+		ApplyFilters();
 	}
 
 	private void ClearForm()

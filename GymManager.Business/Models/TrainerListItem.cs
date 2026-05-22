@@ -21,4 +21,8 @@ public sealed class TrainerListItem
 	public string StatusColorHex { get; set; } = string.Empty;
 
 	public bool IsActive { get; set; }
+
+	public int PlanTypeId { get; set; }
+
+	public string PlanTypeName { get; set; } = string.Empty;
 }
