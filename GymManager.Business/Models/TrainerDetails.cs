@@ -14,6 +14,7 @@ public sealed record TrainerDetails(
 	string SalaryPerMonthText,
 	string SalaryPerMemberText,
 	string Members,
+	string MembersCountText,
 	string Experiences,
 	string Courses,
 	string PlanTypeName,

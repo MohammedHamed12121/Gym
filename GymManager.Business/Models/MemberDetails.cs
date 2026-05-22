@@ -13,4 +13,5 @@ public sealed record MemberDetails(
 	string Status,
 	string StatusColorHex,
 	string RemainingDaysText,
-	bool CanCancelMembership);
+	bool CanCancelMembership,
+	string TrainerName);

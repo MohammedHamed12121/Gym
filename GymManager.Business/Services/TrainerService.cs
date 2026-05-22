@@ -190,10 +190,35 @@ public sealed class TrainerService
 			SalaryPerMonthText: trainer.SalaryPerMonth > 0 ? $"{trainer.SalaryPerMonth:F2} ج.م / شهرياً" : string.Empty,
 			SalaryPerMemberText: trainer.SalaryPerMember > 0 ? $"{trainer.SalaryPerMember:F2} ج.م / لكل عضو" : string.Empty,
 			Members: trainer.Members,
+			MembersCountText: memberCount > 0 ? $"{memberCount} أعضاء" : "لا يوجد أعضاء",
 			Experiences: FormatList(trainer.Experiences),
 			Courses: FormatList(trainer.Courses),
 			PlanTypeName: planTypeName,
 			CanActivate: trainer.Status == TrainerStatus.NotActive);
+	}
+
+	public void AssignMemberToTrainer(int trainerId, string memberName)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			UPDATE Trainers
+			SET Members = CASE
+				WHEN Members = '' THEN $memberName
+				ELSE Members || ', ' || $memberName
+			END
+			WHERE Id = $id;
+			""";
+
+		command.Parameters.AddWithValue("$id", trainerId);
+		command.Parameters.AddWithValue("$memberName", memberName);
+		command.ExecuteNonQuery();
+	}
+
+	public IReadOnlyList<TrainerListItem> GetTrainersByPlanTypeId(int planTypeId)
+	{
+		return GetAllTrainers().Where(t => t.PlanTypeId == planTypeId).ToList();
 	}
 
 	public bool IsValidAddTrainerRequest(AddTrainerRequest request, out string validationMessage)

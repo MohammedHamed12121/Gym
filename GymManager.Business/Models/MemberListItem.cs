@@ -18,6 +18,8 @@ public sealed class MemberListItem
 
 	public string StatusColorHex { get; set; } = string.Empty;
 
+	public string TrainerName { get; set; } = string.Empty;
+
 	public bool IsCheckedIn { get; set; }
 
 	public bool CanCheckIn { get; set; }

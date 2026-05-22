@@ -42,12 +42,20 @@ public sealed class MemberDirectoryService
 		var startDate = request.StartDate.Date;
 		var endDate = startDate.AddDays(durationDays);
 
+		var trainerName = string.Empty;
+		if (request.TrainerId.HasValue)
+		{
+			var trainerService = new TrainerService(DatabasePath);
+			var trainer = trainerService.GetTrainerById(request.TrainerId.Value);
+			trainerName = trainer?.Name ?? string.Empty;
+		}
+
 		using var connection = OpenConnection();
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			INSERT INTO Members (FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt)
-			VALUES ($fullName, $phoneNumber, $plan, $planId, $planName, $startDate, $endDate, $createdAt, 0, NULL);
+			INSERT INTO Members (FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt, TrainerId, TrainerName)
+			VALUES ($fullName, $phoneNumber, $plan, $planId, $planName, $startDate, $endDate, $createdAt, 0, NULL, $trainerId, $trainerName);
 			SELECT last_insert_rowid();
 			""";
 
@@ -59,8 +67,18 @@ public sealed class MemberDirectoryService
 		command.Parameters.AddWithValue("$startDate", ToDatabaseDate(startDate));
 		command.Parameters.AddWithValue("$endDate", ToDatabaseDate(endDate));
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
+		command.Parameters.AddWithValue("$trainerId", (object?)request.TrainerId ?? DBNull.Value);
+		command.Parameters.AddWithValue("$trainerName", trainerName);
 
-		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+		var memberId = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+
+		if (request.TrainerId.HasValue)
+		{
+			var trainerService = new TrainerService(DatabasePath);
+			trainerService.AssignMemberToTrainer(request.TrainerId.Value, request.FullName.Trim());
+		}
+
+		return memberId;
 	}
 
 	public void CancelMembership(int memberId)
@@ -135,7 +153,8 @@ public sealed class MemberDirectoryService
 			Status: GetStatusName(status),
 			StatusColorHex: GetStatusColorHex(status),
 			RemainingDaysText: GetRemainingDaysText(member),
-			CanCancelMembership: !member.IsCanceled);
+			CanCancelMembership: !member.IsCanceled,
+			TrainerName: member.TrainerName);
 	}
 
 	public bool IsValidAddMemberRequest(AddMemberRequest request, out string validationMessage)
@@ -186,6 +205,8 @@ public sealed class MemberDirectoryService
 		AddColumnIfMissing(connection, "Members", "CanceledAt", "TEXT NULL");
 		AddColumnIfMissing(connection, "Members", "PlanId", "INTEGER NOT NULL DEFAULT 0");
 		AddColumnIfMissing(connection, "Members", "PlanName", "TEXT NOT NULL DEFAULT ''");
+		AddColumnIfMissing(connection, "Members", "TrainerId", "INTEGER NULL");
+		AddColumnIfMissing(connection, "Members", "TrainerName", "TEXT NOT NULL DEFAULT ''");
 	}
 
 	private void AddColumnIfMissing(SqliteConnection connection, string tableName, string columnName, string columnDefinition)
@@ -239,7 +260,7 @@ public sealed class MemberDirectoryService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt
+			SELECT Id, FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt, TrainerId, TrainerName
 			FROM Members
 			ORDER BY Id DESC;
 			""";
@@ -261,7 +282,9 @@ public sealed class MemberDirectoryService
 				EndDate = FromDatabaseDate(reader.GetString(7)),
 				CreatedAt = FromDatabaseDate(reader.GetString(8)),
 				IsCanceled = reader.GetInt32(9) == 1,
-				CanceledAt = reader.IsDBNull(10) ? null : FromDatabaseDate(reader.GetString(10))
+				CanceledAt = reader.IsDBNull(10) ? null : FromDatabaseDate(reader.GetString(10)),
+				TrainerId = reader.IsDBNull(11) ? null : reader.GetInt32(11),
+				TrainerName = reader.IsDBNull(12) ? string.Empty : reader.GetString(12)
 			});
 		}
 

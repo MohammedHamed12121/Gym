@@ -39,7 +39,7 @@
                     Padding="22">
                 <VerticalStackLayout Spacing="18">
                     <Grid ColumnDefinitions="*,*"
-                          RowDefinitions="Auto,Auto,Auto"
+                          RowDefinitions="Auto,Auto,Auto,Auto"
                           ColumnSpacing="16"
                           RowSpacing="16">
                         <VerticalStackLayout Spacing="6">
@@ -70,6 +70,11 @@
                         <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="6">
                             <Label Text="تاريخ الانتهاء" FontSize="13" TextColor="#647084" />
                             <Label Text="{Binding EndDateText}" FontSize="16" TextColor="#18202B" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Row="3" Spacing="6">
+                            <Label Text="المدرب" FontSize="13" TextColor="#647084" />
+                            <Label Text="{Binding TrainerName}" FontSize="18" TextColor="#18202B" />
                         </VerticalStackLayout>
                     </Grid>
 

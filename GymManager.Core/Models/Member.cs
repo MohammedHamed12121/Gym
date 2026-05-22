@@ -16,6 +16,10 @@ public sealed class Member
 
 	public MembershipPlan Plan { get; set; }
 
+	public int? TrainerId { get; set; }
+
+	public string TrainerName { get; set; } = string.Empty;
+
 	public DateTime StartDate { get; set; }
 
 	public DateTime EndDate { get; set; }

@@ -15,6 +15,8 @@ public partial class MainPage : ContentPage
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly PlanTypeService planTypeService = new(
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
+	private readonly TrainerService trainerService = new(
+		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly ObservableCollection<MemberListItem> filteredMembers = [];
 
 	public MainPage()
@@ -61,17 +63,21 @@ public partial class MainPage : ContentPage
 
 	private void LoadPlanTypeFilters()
 	{
-		var items = new List<FilterItem> { new(-1, "النوع (الكل)") };
-		items.AddRange(planTypeService.GetAllPlanTypes()
+		var items = planTypeService.GetAllPlanTypes()
 			.Where(pt => pt.IsActive)
-			.Select(pt => new FilterItem(pt.Id, pt.Name)));
+			.Select(pt => new FilterItem(pt.Id, pt.Name))
+			.ToList();
 		MemberPlanTypeFilterPicker.ItemsSource = items;
-		MemberPlanTypeFilterPicker.SelectedIndex = 0;
+		if (items.Count > 0)
+		{
+			MemberPlanTypeFilterPicker.SelectedIndex = 0;
+		}
 	}
 
 	private void OnMemberFilterChanged(object? sender, EventArgs e)
 	{
 		RefreshPlans();
+		RefreshTrainerPicker();
 	}
 
 	private void RefreshPlans()
@@ -95,6 +101,28 @@ public partial class MainPage : ContentPage
 		{
 			PlanPicker.SelectedIndex = 0;
 		}
+
+		RefreshTrainerPicker();
+	}
+
+	private void RefreshTrainerPicker()
+	{
+		var planTypeId = MemberPlanTypeFilterPicker.SelectedIndex >= 0
+			? (MemberPlanTypeFilterPicker.SelectedItem as FilterItem)!.Id
+			: -1;
+
+		var trainers = planTypeId > 0
+			? trainerService.GetTrainersByPlanTypeId(planTypeId)
+			: trainerService.GetAllTrainers();
+
+		var items = new List<TrainerItem> { new(0, "بدون مدرب") };
+		items.AddRange(trainers
+			.Where(t => t.IsActive)
+			.Select(t => new TrainerItem(t.Id, t.Name)));
+
+		MemberTrainerPicker.ItemsSource = items;
+		MemberTrainerPicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("Name");
+		MemberTrainerPicker.SelectedIndex = 0;
 	}
 
 	private void OnAddMemberClicked(object sender, EventArgs e)
@@ -106,12 +134,17 @@ public partial class MainPage : ContentPage
 			? PlanPicker.SelectedItem as PlanItem
 			: null;
 
+		var selectedTrainer = MemberTrainerPicker.SelectedIndex > 0
+			? MemberTrainerPicker.SelectedItem as TrainerItem
+			: null;
+
 		var request = new AddMemberRequest(
 			FullName: NameEntry.Text?.Trim() ?? string.Empty,
 			PhoneNumber: PhoneEntry.Text?.Trim() ?? string.Empty,
 			PlanId: selectedPlan?.Id ?? 0,
 			PlanName: selectedPlan?.Name ?? string.Empty,
-			StartDate: StartDatePicker.Date);
+			StartDate: StartDatePicker.Date,
+			TrainerId: selectedTrainer?.Id);
 
 		if (!memberDirectoryService.IsValidAddMemberRequest(request, out var validationMessage))
 		{
@@ -190,6 +223,10 @@ public partial class MainPage : ContentPage
 		{
 			PlanPicker.SelectedIndex = 0;
 		}
+		if (MemberTrainerPicker.Items.Count > 0)
+		{
+			MemberTrainerPicker.SelectedIndex = 0;
+		}
 		StartDatePicker.Date = DateTime.Today;
 	}
 
@@ -199,4 +236,6 @@ public partial class MainPage : ContentPage
 	{
 		public string DisplayText => $"{Name} - {PriceText} ج.م";
 	}
+
+	private sealed record TrainerItem(int Id, string Name);
 }

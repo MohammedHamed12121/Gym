@@ -5,4 +5,5 @@ public sealed record AddMemberRequest(
 	string PhoneNumber,
 	int PlanId,
 	string PlanName,
-	DateTime StartDate);
+	DateTime StartDate,
+	int? TrainerId = null);

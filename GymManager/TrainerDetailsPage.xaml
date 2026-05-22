@@ -102,7 +102,8 @@
 
                     <VerticalStackLayout Spacing="6">
                         <Label Text="الأعضاء" FontSize="13" TextColor="#647084" />
-                        <Label Text="{Binding Members}" FontSize="16" TextColor="#18202B" />
+                        <Label Text="{Binding MembersCountText}" FontSize="20" FontAttributes="Bold" TextColor="#2563EB" />
+                        <Label Text="{Binding Members}" FontSize="14" TextColor="#18202B" />
                     </VerticalStackLayout>
 
                     <Button x:Name="ActivateButton"
