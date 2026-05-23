@@ -9,7 +9,6 @@ using Microsoft.Data.Sqlite;
 public sealed class MemberDirectoryService
 {
 	private readonly string connectionString;
-	private readonly PlanService planService;
 
 	public MemberDirectoryService(string databasePath)
 	{
@@ -26,8 +25,6 @@ public sealed class MemberDirectoryService
 			DataSource = databasePath
 		}.ToString();
 
-		planService = new PlanService(databasePath);
-
 		InitializeDatabase();
 	}
 
@@ -35,126 +32,194 @@ public sealed class MemberDirectoryService
 
 	public int AddMember(AddMemberRequest request)
 	{
-		var plan = planService.GetPlanById(request.PlanId)
-			?? throw new InvalidOperationException($"Plan with Id {request.PlanId} not found.");
-
-		var durationDays = GetPeriodDurationDays(plan.Period);
-		var startDate = request.StartDate.Date;
-		var endDate = startDate.AddDays(durationDays);
-
-		var trainerName = string.Empty;
-		if (request.TrainerId.HasValue)
-		{
-			var trainerService = new TrainerService(DatabasePath);
-			var trainer = trainerService.GetTrainerById(request.TrainerId.Value);
-			trainerName = trainer?.Name ?? string.Empty;
-		}
-
 		using var connection = OpenConnection();
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			INSERT INTO Members (FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt, TrainerId, TrainerName)
-			VALUES ($fullName, $phoneNumber, $plan, $planId, $planName, $startDate, $endDate, $createdAt, 0, NULL, $trainerId, $trainerName);
+			INSERT INTO Members (FullName, PhoneNumber, CreatedAt)
+			VALUES ($fullName, $phoneNumber, $createdAt);
 			SELECT last_insert_rowid();
 			""";
 
 		command.Parameters.AddWithValue("$fullName", request.FullName.Trim());
 		command.Parameters.AddWithValue("$phoneNumber", request.PhoneNumber.Trim());
-		command.Parameters.AddWithValue("$plan", (int)MembershipPlan.Monthly);
-		command.Parameters.AddWithValue("$planId", request.PlanId);
-		command.Parameters.AddWithValue("$planName", request.PlanName);
-		command.Parameters.AddWithValue("$startDate", ToDatabaseDate(startDate));
-		command.Parameters.AddWithValue("$endDate", ToDatabaseDate(endDate));
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
-		command.Parameters.AddWithValue("$trainerId", (object?)request.TrainerId ?? DBNull.Value);
-		command.Parameters.AddWithValue("$trainerName", trainerName);
 
-		var memberId = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
-
-		if (request.TrainerId.HasValue)
-		{
-			var trainerService = new TrainerService(DatabasePath);
-			trainerService.AssignMemberToTrainer(request.TrainerId.Value, request.FullName.Trim());
-		}
-
-		return memberId;
+		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
 	}
 
-	public void CancelMembership(int memberId)
+	public string GetMemberName(int memberId)
 	{
 		using var connection = OpenConnection();
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			UPDATE Members
-			SET IsCanceled = 1,
-				CanceledAt = $canceledAt
-			WHERE Id = $id;
+			SELECT FullName FROM Members WHERE Id = $id;
 			""";
 
 		command.Parameters.AddWithValue("$id", memberId);
-		command.Parameters.AddWithValue("$canceledAt", ToDatabaseDate(DateTime.Now));
-		command.ExecuteNonQuery();
+
+		var result = command.ExecuteScalar();
+		return result as string ?? string.Empty;
 	}
 
 	public IReadOnlyList<MemberListItem> SearchMembers(string? searchText)
 	{
 		var search = searchText?.Trim() ?? string.Empty;
-		var members = LoadMembers();
 
-		if (ShouldSearchByExactMemberId(search, out var memberId))
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		var whereClause = string.Empty;
+		if (!string.IsNullOrWhiteSpace(search))
 		{
-			return members
-				.Where(member => member.Id == memberId)
-				.Select(CreateListItem)
-		.Take(30)
-		.ToList();
-        }
+			if (int.TryParse(search, NumberStyles.None, CultureInfo.InvariantCulture, out var memberId) && memberId > 0 && !search.StartsWith('0'))
+			{
+				whereClause = "WHERE m.Id = $searchId";
+				command.Parameters.AddWithValue("$searchId", memberId);
+			}
+			else
+			{
+				whereClause = "WHERE m.FullName LIKE $search";
+				command.Parameters.AddWithValue("$search", $"%{search}%");
+			}
+		}
 
-		return members
-			.Where(member => MatchesText(member, search))
-			.Select(CreateListItem)
-		.Take(30)
-		.ToList();
-	}
+		command.CommandText = $"""
+			SELECT m.Id, m.FullName, m.PhoneNumber,
+				   s.PlanId, COALESCE(p.Name, ''), s.ActivatedAt, s.FinishedDate
+			FROM Members m
+			LEFT JOIN (
+				SELECT s1.MemberId, s1.PlanId, s1.ActivatedAt, s1.FinishedDate
+				FROM Subscriptions s1
+				INNER JOIN (
+					SELECT MemberId, MAX(Id) AS MaxId
+					FROM Subscriptions
+					GROUP BY MemberId
+				) s2 ON s2.MaxId = s1.Id
+			) s ON s.MemberId = m.Id
+			LEFT JOIN Plans p ON p.Id = s.PlanId
+			{whereClause}
+			ORDER BY m.Id DESC
+			LIMIT 30;
+			""";
 
-	public DashboardSummary GetDashboardSummary()
-	{
-		var members = LoadMembers();
+		using var reader = command.ExecuteReader();
+		var items = new List<MemberListItem>();
 
-		return new DashboardSummary(
-			ActiveMembers: members.Count(member => !member.IsCanceled && member.EndDate >= DateTime.Today),
-			ExpiringMembers: members.Count(member => !member.IsCanceled && member.EndDate >= DateTime.Today && member.EndDate <= DateTime.Today.AddDays(7)),
-			TodayCheckIns: 0,
-			ExpiredSubscriptions: members.Count(member => !member.IsCanceled && member.EndDate < DateTime.Today));
+		while (reader.Read())
+		{
+			var memberId = reader.GetInt32(0);
+			var hasSubscription = !reader.IsDBNull(3);
+
+			SubscriptionStatus status = SubscriptionStatus.Active;
+			if (hasSubscription)
+			{
+				var finishedDate = FromDatabaseDate(reader.GetString(6));
+				status = CalculateSubscriptionStatus(finishedDate);
+			}
+
+			items.Add(new MemberListItem
+			{
+				MemberId = memberId,
+				MemberIdText = $"رقم العضوية: {memberId}",
+				Name = reader.GetString(1),
+				Phone = reader.GetString(2),
+				Plan = hasSubscription ? reader.GetString(4) : "بدون اشتراك",
+				EndDateText = hasSubscription
+					? $"ينتهي في {FromDatabaseDate(reader.GetString(6)):dd MMMM yyyy}"
+					: string.Empty,
+				Status = hasSubscription ? GetStatusName(status) : "بدون اشتراك",
+				StatusColorHex = hasSubscription ? GetStatusColorHex(status) : "#6B7280",
+				CanCheckIn = hasSubscription
+			});
+		}
+
+		return items;
 	}
 
 	public MemberDetails? GetMemberDetails(int memberId)
 	{
-		var member = LoadMembers().FirstOrDefault(member => member.Id == memberId);
-		if (member is null)
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			SELECT Id, FullName, PhoneNumber, CreatedAt
+			FROM Members
+			WHERE Id = $id;
+			""";
+
+		command.Parameters.AddWithValue("$id", memberId);
+
+		using var reader = command.ExecuteReader();
+		if (!reader.Read())
 		{
 			return null;
 		}
 
-		var status = GetStatus(member);
-
 		return new MemberDetails(
-			MemberId: member.Id,
-			MemberIdText: $"رقم العضوية: {member.Id}",
-			Name: member.FullName,
-			Phone: member.PhoneNumber,
-			Plan: member.PlanName,
-			StartDateText: $"تاريخ البداية: {member.StartDate:dd MMMM yyyy}",
-			EndDateText: $"تاريخ الانتهاء: {member.EndDate:dd MMMM yyyy}",
-			CreatedAtText: $"تاريخ التسجيل: {member.CreatedAt:dd MMMM yyyy}",
-			CanceledAtText: member.CanceledAt is null ? string.Empty : $"تاريخ الإلغاء: {member.CanceledAt:dd MMMM yyyy}",
-			Status: GetStatusName(status),
-			StatusColorHex: GetStatusColorHex(status),
-			RemainingDaysText: GetRemainingDaysText(member),
-			CanCancelMembership: !member.IsCanceled,
-			TrainerName: member.TrainerName);
+			MemberId: reader.GetInt32(0),
+			MemberIdText: $"رقم العضوية: {reader.GetInt32(0)}",
+			Name: reader.GetString(1),
+			Phone: reader.GetString(2),
+			CreatedAtText: $"تاريخ التسجيل: {FromDatabaseDate(reader.GetString(3)):dd MMMM yyyy}");
+	}
+
+	public DashboardSummary GetDashboardSummary()
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			SELECT FinishedDate FROM Subscriptions;
+			""";
+
+		using var reader = command.ExecuteReader();
+		var active = 0;
+		var aboutToFinish = 0;
+		var finished = 0;
+		var today = DateTime.Today;
+
+		while (reader.Read())
+		{
+			var finishedDate = FromDatabaseDate(reader.GetString(0));
+
+			if (finishedDate < today)
+			{
+				finished++;
+			}
+			else if (finishedDate <= today.AddDays(7))
+			{
+				aboutToFinish++;
+			}
+			else
+			{
+				active++;
+			}
+		}
+
+		return new DashboardSummary(
+			ActiveSubscriptions: active,
+			AboutToFinishSubscriptions: aboutToFinish,
+			TodayCheckIns: new AttendanceService(DatabasePath).GetTodayCheckInCount(),
+			FinishedSubscriptions: finished);
+	}
+
+	public void ClearAllData()
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			DELETE FROM Attendance;
+			DELETE FROM Subscriptions;
+			DELETE FROM Members;
+			DELETE FROM Trainers;
+			DELETE FROM Plans;
+			DELETE FROM PlanTypes;
+			""";
+
+		command.ExecuteNonQuery();
 	}
 
 	public bool IsValidAddMemberRequest(AddMemberRequest request, out string validationMessage)
@@ -168,12 +233,6 @@ public sealed class MemberDirectoryService
 		if (string.IsNullOrWhiteSpace(request.PhoneNumber))
 		{
 			validationMessage = "رقم الهاتف مطلوب.";
-			return false;
-		}
-
-		if (request.PlanId <= 0)
-		{
-			validationMessage = "الرجاء اختيار خطة.";
 			return false;
 		}
 
@@ -191,104 +250,27 @@ public sealed class MemberDirectoryService
 				Id INTEGER PRIMARY KEY AUTOINCREMENT,
 				FullName TEXT NOT NULL,
 				PhoneNumber TEXT NOT NULL,
-				Plan INTEGER NOT NULL,
-				StartDate TEXT NOT NULL,
-				EndDate TEXT NOT NULL,
-				CreatedAt TEXT NOT NULL,
-				IsCanceled INTEGER NOT NULL DEFAULT 0,
-				CanceledAt TEXT NULL
+				CreatedAt TEXT NOT NULL
 			);
 			""";
 
 		command.ExecuteNonQuery();
-		AddColumnIfMissing(connection, "Members", "IsCanceled", "INTEGER NOT NULL DEFAULT 0");
-		AddColumnIfMissing(connection, "Members", "CanceledAt", "TEXT NULL");
-		AddColumnIfMissing(connection, "Members", "PlanId", "INTEGER NOT NULL DEFAULT 0");
-		AddColumnIfMissing(connection, "Members", "PlanName", "TEXT NOT NULL DEFAULT ''");
-		AddColumnIfMissing(connection, "Members", "TrainerId", "INTEGER NULL");
-		AddColumnIfMissing(connection, "Members", "TrainerName", "TEXT NOT NULL DEFAULT ''");
-	}
-
-	private void AddColumnIfMissing(SqliteConnection connection, string tableName, string columnName, string columnDefinition)
-	{
-		if (ColumnExists(connection, tableName, columnName))
-		{
-			return;
-		}
-
-		using var command = connection.CreateCommand();
-		command.CommandText = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnDefinition};";
-		command.ExecuteNonQuery();
-	}
-
-	private static bool ColumnExists(SqliteConnection connection, string tableName, string columnName)
-	{
-		using var command = connection.CreateCommand();
-		command.CommandText = $"PRAGMA table_info({tableName});";
-
-		using var reader = command.ExecuteReader();
-		while (reader.Read())
-		{
-			if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
-			{
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	public void ClearAllData()
-	{
-		using var connection = OpenConnection();
-		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			DELETE FROM Attendance;
-			DELETE FROM Members;
-			DELETE FROM Trainers;
-			DELETE FROM Plans;
-			DELETE FROM PlanTypes;
+			CREATE TABLE IF NOT EXISTS Subscriptions (
+				Id INTEGER PRIMARY KEY AUTOINCREMENT,
+				MemberId INTEGER NOT NULL,
+				PlanId INTEGER NOT NULL,
+				TrainerId INTEGER NULL,
+				Price REAL NOT NULL,
+				CreatedAt TEXT NOT NULL,
+				ActivatedAt TEXT NOT NULL,
+				FinishedDate TEXT NOT NULL,
+				Status INTEGER NOT NULL DEFAULT 1
+			);
 			""";
 
 		command.ExecuteNonQuery();
-	}
-
-	private List<Member> LoadMembers()
-	{
-		using var connection = OpenConnection();
-		using var command = connection.CreateCommand();
-
-		command.CommandText = """
-			SELECT Id, FullName, PhoneNumber, Plan, PlanId, PlanName, StartDate, EndDate, CreatedAt, IsCanceled, CanceledAt, TrainerId, TrainerName
-			FROM Members
-			ORDER BY Id DESC;
-			""";
-
-		using var reader = command.ExecuteReader();
-		var members = new List<Member>();
-
-		while (reader.Read())
-		{
-			members.Add(new Member
-			{
-				Id = reader.GetInt32(0),
-				FullName = reader.GetString(1),
-				PhoneNumber = reader.GetString(2),
-				Plan = (MembershipPlan)reader.GetInt32(3),
-				PlanId = reader.IsDBNull(4) ? 0 : reader.GetInt32(4),
-				PlanName = reader.IsDBNull(5) ? string.Empty : reader.GetString(5),
-				StartDate = FromDatabaseDate(reader.GetString(6)),
-				EndDate = FromDatabaseDate(reader.GetString(7)),
-				CreatedAt = FromDatabaseDate(reader.GetString(8)),
-				IsCanceled = reader.GetInt32(9) == 1,
-				CanceledAt = reader.IsDBNull(10) ? null : FromDatabaseDate(reader.GetString(10)),
-				TrainerId = reader.IsDBNull(11) ? null : reader.GetInt32(11),
-				TrainerName = reader.IsDBNull(12) ? string.Empty : reader.GetString(12)
-			});
-		}
-
-		return members;
 	}
 
 	private SqliteConnection OpenConnection()
@@ -298,112 +280,35 @@ public sealed class MemberDirectoryService
 		return connection;
 	}
 
-	private static bool ShouldSearchByExactMemberId(string search, out int memberId)
+	private static SubscriptionStatus CalculateSubscriptionStatus(DateTime finishedDate)
 	{
-		memberId = 0;
-
-		return !string.IsNullOrWhiteSpace(search)
-			&& !search.StartsWith('0')
-			&& int.TryParse(search, NumberStyles.None, CultureInfo.InvariantCulture, out memberId)
-			&& memberId > 0;
-	}
-
-	private static bool MatchesText(Member member, string search)
-	{
-		return string.IsNullOrWhiteSpace(search)
-			|| member.FullName.Contains(search, StringComparison.OrdinalIgnoreCase)
-			|| member.PhoneNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
-			|| member.PlanName.Contains(search, StringComparison.OrdinalIgnoreCase)
-			|| GetStatusName(GetStatus(member)).Contains(search, StringComparison.OrdinalIgnoreCase);
-	}
-
-	private static MemberListItem CreateListItem(Member member)
-	{
-		var status = GetStatus(member);
-
-		return new MemberListItem
+		if (finishedDate < DateTime.Today)
 		{
-			MemberId = member.Id,
-			MemberIdText = $"رقم العضوية: {member.Id}",
-			Name = member.FullName,
-			Phone = member.PhoneNumber,
-			Plan = member.PlanName,
-			EndDateText = $"ينتهي في {member.EndDate:dd MMMM yyyy}",
-			Status = GetStatusName(status),
-			StatusColorHex = GetStatusColorHex(status),
-			CanCheckIn = status is MembershipStatus.Active or MembershipStatus.RenewSoon
-		};
-	}
-
-	private static MembershipStatus GetStatus(Member member)
-	{
-		if (member.IsCanceled)
-		{
-			return MembershipStatus.Canceled;
+			return SubscriptionStatus.Finished;
 		}
 
-		if (member.EndDate < DateTime.Today)
-		{
-			return MembershipStatus.Expired;
-		}
-
-		return member.EndDate <= DateTime.Today.AddDays(7)
-			? MembershipStatus.RenewSoon
-			: MembershipStatus.Active;
+		return finishedDate <= DateTime.Today.AddDays(7)
+			? SubscriptionStatus.AboutToFinish
+			: SubscriptionStatus.Active;
 	}
 
-	private static string GetStatusName(MembershipStatus status)
+	private static string GetStatusName(SubscriptionStatus status)
 	{
 		return status switch
 		{
-			MembershipStatus.Canceled => "ملغي",
-			MembershipStatus.Expired => "منتهي",
-			MembershipStatus.RenewSoon => "تجديد قريب",
+			SubscriptionStatus.Finished => "منتهي",
+			SubscriptionStatus.AboutToFinish => "تجديد قريب",
 			_ => "نشط"
 		};
 	}
 
-	private static string GetStatusColorHex(MembershipStatus status)
+	private static string GetStatusColorHex(SubscriptionStatus status)
 	{
 		return status switch
 		{
-			MembershipStatus.Canceled => "#6B7280",
-			MembershipStatus.Expired => "#C2410C",
-			MembershipStatus.RenewSoon => "#B7791F",
+			SubscriptionStatus.Finished => "#C2410C",
+			SubscriptionStatus.AboutToFinish => "#B7791F",
 			_ => "#22A06B"
-		};
-	}
-
-	private static string GetRemainingDaysText(Member member)
-	{
-		if (member.IsCanceled)
-		{
-			return "تم إلغاء العضوية";
-		}
-
-		var remainingDays = (member.EndDate.Date - DateTime.Today).Days;
-
-		if (remainingDays < 0)
-		{
-			return $"منتهي منذ {Math.Abs(remainingDays)} يوم";
-		}
-
-		if (remainingDays == 0)
-		{
-			return "ينتهي اليوم";
-		}
-
-		return $"متبقي {remainingDays} يوم";
-	}
-
-	private static int GetPeriodDurationDays(Period period)
-	{
-		return period switch
-		{
-			Period.Daily => 1,
-			Period.Quarter => 90,
-			Period.Year => 365,
-			_ => 30
 		};
 	}
 

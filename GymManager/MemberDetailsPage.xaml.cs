@@ -1,6 +1,7 @@
 namespace GymManager.MauiView;
 
 using System.Collections.ObjectModel;
+using GymManager.Business.Models;
 using GymManager.Business.Services;
 using GymManager.Core.Models;
 
@@ -14,7 +15,10 @@ public partial class MemberDetailsPage : ContentPage
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly AttendanceService attendanceService = new(
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
+	private readonly SubscriptionService subscriptionService = new(
+		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly ObservableCollection<Attendance> attendanceHistory = [];
+	private readonly ObservableCollection<SubscriptionListItem> subscriptions = [];
 
 	private int memberId;
 
@@ -22,6 +26,7 @@ public partial class MemberDetailsPage : ContentPage
 	{
 		InitializeComponent();
 		AttendanceHistoryCollection.ItemsSource = attendanceHistory;
+		SubscriptionsCollection.ItemsSource = subscriptions;
 	}
 
 	public string MemberId
@@ -32,6 +37,7 @@ public partial class MemberDetailsPage : ContentPage
 			{
 				memberId = parsedMemberId;
 				LoadMember();
+				LoadSubscriptions();
 				InitializeFilters();
 				LoadAttendanceHistory();
 			}
@@ -45,12 +51,22 @@ public partial class MemberDetailsPage : ContentPage
 		DetailsPanel.IsVisible = details is not null;
 		NotFoundPanel.IsVisible = details is null;
 		AttendancePanel.IsVisible = details is not null;
+		SubscriptionsPanel.IsVisible = details is not null;
+		AddSubscriptionButton.IsVisible = details is not null;
+	}
 
-		if (details is not null)
+	private void LoadSubscriptions()
+	{
+		subscriptions.Clear();
+		foreach (var sub in subscriptionService.GetMemberSubscriptions(memberId))
 		{
-			var totalDays = attendanceService.GetMemberAttendanceCount(memberId, null, null, null);
-			TotalAttendanceLabel.Text = $"إجمالي أيام الحضور: {totalDays}";
+			subscriptions.Add(sub);
 		}
+	}
+
+	private async void OnAddSubscriptionClicked(object sender, EventArgs e)
+	{
+		await Shell.Current.GoToAsync($"{nameof(SubscriptionPage)}?memberId={memberId}");
 	}
 
 	private void InitializeFilters()
@@ -123,23 +139,6 @@ public partial class MemberDetailsPage : ContentPage
 		}
 
 		return int.TryParse(text, out var value) ? value : null;
-	}
-
-	private async void OnCancelMembershipClicked(object sender, EventArgs e)
-	{
-		var confirm = await DisplayAlert(
-			"إلغاء العضوية",
-			"هل تريد إلغاء عضوية هذا العضو؟ سيظل العضو محفوظاً في النظام.",
-			"نعم",
-			"لا");
-
-		if (!confirm)
-		{
-			return;
-		}
-
-		memberDirectoryService.CancelMembership(memberId);
-		LoadMember();
 	}
 
 	private async void OnBackClicked(object sender, EventArgs e)

@@ -33,6 +33,14 @@
             Route="MainPage" />
     </FlyoutItem>
 
+    <FlyoutItem Title="الاشتراكات"
+                Route="Subscriptions"
+                FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent
+            ContentTemplate="{DataTemplate local:SubscriptionPage}"
+            Route="SubscriptionPage" />
+    </FlyoutItem>
+
     <FlyoutItem Title="سجل الحضور"
                 Route="Attendance"
                 FlyoutDisplayOptions="AsSingleItem">

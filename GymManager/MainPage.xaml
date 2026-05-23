@@ -13,20 +13,6 @@
             <Setter Property="HeightRequest" Value="46" />
             <Setter Property="HorizontalTextAlignment" Value="Start" />
         </Style>
-
-        <Style x:Key="FormPickerStyle" TargetType="Picker">
-            <Setter Property="TextColor" Value="#000000" />
-            <Setter Property="TitleColor" Value="#7B8794" />
-            <Setter Property="BackgroundColor" Value="#F8FAFC" />
-            <Setter Property="HeightRequest" Value="65" />
-            <Setter Property="HorizontalTextAlignment" Value="Start" />
-        </Style>
-
-        <Style x:Key="FormDatePickerStyle" TargetType="DatePicker">
-            <Setter Property="TextColor" Value="#000000" />
-            <Setter Property="BackgroundColor" Value="#F8FAFC" />
-            <Setter Property="HeightRequest" Value="46" />
-        </Style>
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,*" Padding="24" RowSpacing="18">
@@ -40,14 +26,14 @@
                   ColumnSpacing="12">
                 <Border BackgroundColor="#FFFFFF" Stroke="#DDE3EA" StrokeShape="RoundRectangle 8" Padding="16">
                     <VerticalStackLayout Spacing="6">
-                        <Label Text="الأعضاء النشطون" FontSize="13" TextColor="#647084" />
+                        <Label Text="اشتراكات نشطة" FontSize="13" TextColor="#647084" />
                         <Label x:Name="ActiveMembersLabel" Text="0" FontSize="26" FontAttributes="Bold" TextColor="#18202B" />
                     </VerticalStackLayout>
                 </Border>
 
                 <Border Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#DDE3EA" StrokeShape="RoundRectangle 8" Padding="16">
                     <VerticalStackLayout Spacing="6">
-                        <Label Text="ينتهي قريباً" FontSize="13" TextColor="#647084" />
+                        <Label Text="تجديد قريب" FontSize="13" TextColor="#647084" />
                         <Label x:Name="ExpiringMembersLabel" Text="0" FontSize="26" FontAttributes="Bold" TextColor="#B7791F" />
                     </VerticalStackLayout>
                 </Border>
@@ -87,26 +73,6 @@
                                Placeholder="رقم الهاتف"
                                Style="{StaticResource FormInputStyle}"
                                Keyboard="Telephone" />
-
-                        <Picker x:Name="MemberPeriodFilterPicker"
-                                Title="تصفية بالمدة"
-                                Style="{StaticResource FormPickerStyle}" />
-
-                        <Picker x:Name="MemberPlanTypeFilterPicker"
-                                Title="تصفية بالنوع"
-                                Style="{StaticResource FormPickerStyle}" />
-
-                        <Picker x:Name="PlanPicker"
-                                Title="اختر الخطة"
-                                Style="{StaticResource FormPickerStyle}" />
-
-                        <Picker x:Name="MemberTrainerPicker"
-                                Title="اختر المدرب (اختياري)"
-                                Style="{StaticResource FormPickerStyle}" />
-
-                        <DatePicker x:Name="StartDatePicker"
-                                    Format="dd MMMM yyyy"
-                                    Style="{StaticResource FormDatePickerStyle}" />
 
                         <Button Text="إضافة العضو"
                                 BackgroundColor="#2563EB"

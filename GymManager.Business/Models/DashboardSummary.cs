@@ -1,7 +1,7 @@
 namespace GymManager.Business.Models;
 
 public sealed record DashboardSummary(
-	int ActiveMembers,
-	int ExpiringMembers,
+	int ActiveSubscriptions,
+	int AboutToFinishSubscriptions,
 	int TodayCheckIns,
-	int ExpiredSubscriptions);
+	int FinishedSubscriptions);

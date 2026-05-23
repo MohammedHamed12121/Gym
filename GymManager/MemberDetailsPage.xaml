@@ -6,7 +6,7 @@
              BackgroundColor="#F6F7F9">
 
     <ScrollView>
-        <Grid Padding="24" RowDefinitions="Auto,Auto,Auto" RowSpacing="18">
+        <Grid Padding="24" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="18">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="بيانات العضو"
@@ -17,18 +17,6 @@
                            FontSize="14"
                            TextColor="#2563EB" />
                 </VerticalStackLayout>
-
-                <Border Grid.Column="1"
-                        BackgroundColor="{Binding StatusColorHex}"
-                        Stroke="Transparent"
-                        StrokeShape="RoundRectangle 8"
-                        Padding="18,10"
-                        VerticalOptions="Center">
-                    <Label Text="{Binding Status}"
-                           TextColor="#FFFFFF"
-                           FontSize="14"
-                           FontAttributes="Bold" />
-                </Border>
             </Grid>
 
             <Border x:Name="DetailsPanel"
@@ -39,7 +27,7 @@
                     Padding="22">
                 <VerticalStackLayout Spacing="18">
                     <Grid ColumnDefinitions="*,*"
-                          RowDefinitions="Auto,Auto,Auto,Auto"
+                          RowDefinitions="Auto,Auto"
                           ColumnSpacing="16"
                           RowSpacing="16">
                         <VerticalStackLayout Spacing="6">
@@ -53,50 +41,17 @@
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Grid.Row="1" Spacing="6">
-                            <Label Text="نوع الاشتراك" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding Plan}" FontSize="18" TextColor="#18202B" />
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="6">
-                            <Label Text="حالة الاشتراك" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding RemainingDaysText}" FontSize="18" TextColor="#18202B" />
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Grid.Row="2" Spacing="6">
-                            <Label Text="تاريخ البداية" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding StartDateText}" FontSize="16" TextColor="#18202B" />
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="6">
-                            <Label Text="تاريخ الانتهاء" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding EndDateText}" FontSize="16" TextColor="#18202B" />
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Grid.Row="3" Spacing="6">
-                            <Label Text="المدرب" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding TrainerName}" FontSize="18" TextColor="#18202B" />
+                            <Label Text="معلومات النظام" FontSize="13" TextColor="#647084" />
+                            <Label Text="{Binding CreatedAtText}" FontSize="16" TextColor="#18202B" />
                         </VerticalStackLayout>
                     </Grid>
 
-                    <BoxView HeightRequest="1" Color="#E6EBF1" />
-
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="معلومات النظام" FontSize="13" TextColor="#647084" />
-                        <Label Text="{Binding CreatedAtText}" FontSize="16" TextColor="#18202B" />
-                        <Label Text="{Binding CanceledAtText}" FontSize="16" TextColor="#6B7280" />
-                        <Label x:Name="TotalAttendanceLabel"
-                               Text="إجمالي أيام الحضور: 0"
-                               FontSize="16"
-                               TextColor="#2563EB" />
-                    </VerticalStackLayout>
-
-                    <Button x:Name="CancelMembershipButton"
-                            Text="إلغاء العضوية"
-                            BackgroundColor="#C2410C"
+                    <Button x:Name="AddSubscriptionButton"
+                            Text="إضافة اشتراك"
+                            BackgroundColor="#2563EB"
                             TextColor="#FFFFFF"
                             CornerRadius="6"
-                            IsVisible="{Binding CanCancelMembership}"
-                            Clicked="OnCancelMembershipClicked" />
+                            Clicked="OnAddSubscriptionClicked" />
 
                     <Button Text="رجوع"
                             BackgroundColor="#2563EB"
@@ -106,8 +61,86 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Border x:Name="AttendancePanel"
+            <Border x:Name="SubscriptionsPanel"
                     Grid.Row="2"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#DDE3EA"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="22">
+                <VerticalStackLayout Spacing="14">
+                    <Label Text="الاشتراكات"
+                           FontSize="18"
+                           FontAttributes="Bold"
+                           TextColor="#18202B" />
+
+                    <CollectionView x:Name="SubscriptionsCollection"
+                                    SelectionMode="None">
+                        <CollectionView.EmptyView>
+                            <Grid Padding="24">
+                                <Label Text="لا يوجد اشتراكات لهذا العضو."
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center"
+                                       TextColor="#647084" />
+                            </Grid>
+                        </CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Stroke="#E6EBF1"
+                                        StrokeShape="RoundRectangle 6"
+                                        Padding="12"
+                                        Margin="0,0,0,8"
+                                        BackgroundColor="#F8FAFC">
+                                    <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding PlanName}"
+                                                       FontSize="16"
+                                                       FontAttributes="Bold"
+                                                       TextColor="#18202B" />
+                                                <Label Text="{Binding PriceText}"
+                                                       FontSize="13"
+                                                       TextColor="#2563EB" />
+                                            </VerticalStackLayout>
+
+                                            <Border Grid.Column="1"
+                                                    BackgroundColor="{Binding StatusColorHex}"
+                                                    Stroke="Transparent"
+                                                    StrokeShape="RoundRectangle 6"
+                                                    Padding="8,4"
+                                                    VerticalOptions="Center">
+                                                <Label Text="{Binding Status}"
+                                                       TextColor="#FFFFFF"
+                                                       FontSize="11" />
+                                            </Border>
+                                        </Grid>
+
+                                        <HorizontalStackLayout Grid.Row="1" Spacing="16">
+                                            <Label Text="{Binding ActivatedAtText}"
+                                                   FontSize="13"
+                                                   TextColor="#647084" />
+                                            <Label Text="{Binding FinishedDateText}"
+                                                   FontSize="13"
+                                                   TextColor="#647084" />
+                                        </HorizontalStackLayout>
+
+                                        <HorizontalStackLayout Grid.Row="2" Spacing="8">
+                                            <Label Text="المدرب:"
+                                                   FontSize="13"
+                                                   TextColor="#647084" />
+                                            <Label Text="{Binding TrainerName}"
+                                                   FontSize="13"
+                                                   TextColor="#18202B" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border x:Name="AttendancePanel"
+                    Grid.Row="3"
                     BackgroundColor="#FFFFFF"
                     Stroke="#DDE3EA"
                     StrokeShape="RoundRectangle 8"
