@@ -36,13 +36,15 @@ public sealed class MemberDirectoryService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			INSERT INTO Members (FullName, PhoneNumber, CreatedAt)
-			VALUES ($fullName, $phoneNumber, $createdAt);
+			INSERT INTO Members (FullName, PhoneNumber, Height, Weight, CreatedAt)
+			VALUES ($fullName, $phoneNumber, $height, $weight, $createdAt);
 			SELECT last_insert_rowid();
 			""";
 
 		command.Parameters.AddWithValue("$fullName", request.FullName.Trim());
 		command.Parameters.AddWithValue("$phoneNumber", request.PhoneNumber.Trim());
+		command.Parameters.AddWithValue("$height", (object?)request.Height ?? DBNull.Value);
+		command.Parameters.AddWithValue("$weight", (object?)request.Weight ?? DBNull.Value);
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
 
 		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
@@ -144,7 +146,7 @@ public sealed class MemberDirectoryService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, FullName, PhoneNumber, CreatedAt
+			SELECT Id, FullName, PhoneNumber, Height, Weight, CreatedAt
 			FROM Members
 			WHERE Id = $id;
 			""";
@@ -157,12 +159,17 @@ public sealed class MemberDirectoryService
 			return null;
 		}
 
+		var height = reader.IsDBNull(3) ? (decimal?)null : reader.GetDecimal(3);
+		var weight = reader.IsDBNull(4) ? (decimal?)null : reader.GetDecimal(4);
+
 		return new MemberDetails(
 			MemberId: reader.GetInt32(0),
 			MemberIdText: $"رقم العضوية: {reader.GetInt32(0)}",
 			Name: reader.GetString(1),
 			Phone: reader.GetString(2),
-			CreatedAtText: $"تاريخ التسجيل: {FromDatabaseDate(reader.GetString(3)):dd MMMM yyyy}");
+			HeightText: height.HasValue ? $"{height.Value:F1} سم" : string.Empty,
+			WeightText: weight.HasValue ? $"{weight.Value:F1} كجم" : string.Empty,
+			CreatedAtText: $"تاريخ التسجيل: {FromDatabaseDate(reader.GetString(5)):dd MMMM yyyy}");
 	}
 
 	public DashboardSummary GetDashboardSummary()
@@ -271,6 +278,61 @@ public sealed class MemberDirectoryService
 			""";
 
 		command.ExecuteNonQuery();
+
+		try
+		{
+			using var alterCommand = connection.CreateCommand();
+			alterCommand.CommandText = "ALTER TABLE Members ADD COLUMN Height REAL NULL;";
+			alterCommand.ExecuteNonQuery();
+		}
+		catch (SqliteException)
+		{
+		}
+
+		try
+		{
+			using var alterCommand = connection.CreateCommand();
+			alterCommand.CommandText = "ALTER TABLE Members ADD COLUMN Weight REAL NULL;";
+			alterCommand.ExecuteNonQuery();
+		}
+		catch (SqliteException)
+		{
+		}
+
+		if (OldMemberColumnsExist(connection))
+		{
+			MigrateOldMemberColumns(connection);
+		}
+	}
+
+	private static bool OldMemberColumnsExist(SqliteConnection connection)
+	{
+		using var command = connection.CreateCommand();
+		command.CommandText = "PRAGMA table_info(Members);";
+		using var reader = command.ExecuteReader();
+		while (reader.Read())
+		{
+			if (string.Equals(reader.GetString(1), "Plan", StringComparison.OrdinalIgnoreCase))
+				return true;
+		}
+		return false;
+	}
+
+	private static void MigrateOldMemberColumns(SqliteConnection connection)
+	{
+		var oldColumns = new[] { "Plan", "StartDate", "EndDate", "IsCanceled", "CanceledAt", "PlanId", "PlanName", "TrainerId", "TrainerName" };
+		foreach (var col in oldColumns)
+		{
+			try
+			{
+				using var cmd = connection.CreateCommand();
+				cmd.CommandText = $"ALTER TABLE Members DROP COLUMN {col};";
+				cmd.ExecuteNonQuery();
+			}
+			catch (SqliteException)
+			{
+			}
+		}
 	}
 
 	private SqliteConnection OpenConnection()

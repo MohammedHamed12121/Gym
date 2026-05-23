@@ -6,8 +6,7 @@
     xmlns:local="clr-namespace:GymManager.MauiView"
     Shell.FlyoutBehavior="Locked"
     FlyoutWidth="280"
-    FlowDirection="LeftToRight"
-    Title="إدارة الجيم">
+    FlowDirection="LeftToRight">
 
     <!--<Shell.FlyoutHeader>
         <Grid Padding="20,22"

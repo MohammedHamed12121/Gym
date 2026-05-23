@@ -31,14 +31,19 @@ public sealed class AttendanceService
 
 	public int CheckIn(int memberId, string memberName, string playType)
 	{
+		return CheckIn(memberId, memberName, null, playType);
+	}
+
+	public int CheckIn(int memberId, string memberName, int? subscriptionId, string playType)
+	{
 		var now = DateTime.Now;
 
 		using var connection = OpenConnection();
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			INSERT INTO Attendance (MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status)
-			VALUES ($memberId, $memberName, $attendDateTime, $attendDay, $attendMonth, $attendYear, $playType, 'نشط');
+			INSERT INTO Attendance (MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status, SubscriptionId)
+			VALUES ($memberId, $memberName, $attendDateTime, $attendDay, $attendMonth, $attendYear, $playType, 'نشط', $subscriptionId);
 			SELECT last_insert_rowid();
 			""";
 
@@ -49,6 +54,7 @@ public sealed class AttendanceService
 		command.Parameters.AddWithValue("$attendMonth", now.Month);
 		command.Parameters.AddWithValue("$attendYear", now.Year);
 		command.Parameters.AddWithValue("$playType", playType.Trim());
+		command.Parameters.AddWithValue("$subscriptionId", (object?)subscriptionId ?? DBNull.Value);
 
 		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
 	}
@@ -64,7 +70,7 @@ public sealed class AttendanceService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status
+			SELECT Id, MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status, SubscriptionId
 			FROM Attendance
 			WHERE AttendYear = $year AND AttendMonth = $month AND AttendDay = $day
 			ORDER BY AttendDateTime DESC;
@@ -83,7 +89,7 @@ public sealed class AttendanceService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status
+			SELECT Id, MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status, SubscriptionId
 			FROM Attendance
 			WHERE MemberId = $memberId
 			ORDER BY AttendDateTime DESC;
@@ -124,7 +130,7 @@ public sealed class AttendanceService
 		var whereClause = string.Join(" AND ", conditions);
 
 		command.CommandText = $"""
-			SELECT Id, MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status
+			SELECT Id, MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status, SubscriptionId
 			FROM Attendance
 			WHERE {whereClause}
 			ORDER BY AttendDateTime DESC
@@ -255,11 +261,22 @@ public sealed class AttendanceService
 				AttendMonth INTEGER NOT NULL,
 				AttendYear INTEGER NOT NULL,
 				PlayType TEXT NOT NULL,
-				Status TEXT NOT NULL DEFAULT 'نشط'
+				Status TEXT NOT NULL DEFAULT 'نشط',
+				SubscriptionId INTEGER NULL
 			);
 			""";
 
 		command.ExecuteNonQuery();
+
+		try
+		{
+			using var alterCommand = connection.CreateCommand();
+			alterCommand.CommandText = "ALTER TABLE Attendance ADD COLUMN SubscriptionId INTEGER NULL;";
+			alterCommand.ExecuteNonQuery();
+		}
+		catch (SqliteException)
+		{
+		}
 	}
 
 	private static List<Attendance> ReadAttendances(SqliteCommand command)
@@ -279,7 +296,8 @@ public sealed class AttendanceService
 				AttendMonth = reader.GetInt32(5),
 				AttendYear = reader.GetInt32(6),
 				PlayType = reader.GetString(7),
-				Status = reader.GetString(8)
+				Status = reader.GetString(8),
+				SubscriptionId = reader.IsDBNull(9) ? null : reader.GetInt32(9)
 			});
 		}
 

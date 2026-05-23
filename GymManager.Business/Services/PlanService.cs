@@ -111,7 +111,13 @@ public sealed class PlanService
 			SELECT p.Id, p.Name, p.Description, p.Price, p.Period, p.PlanTypeId, p.Status, p.CreatedAt,
 				   pt.Name AS PlanTypeName,
 				   (SELECT COUNT(*) FROM Trainers t WHERE t.PlanTypeId = p.PlanTypeId) AS TrainerCount,
-				   (SELECT COUNT(*) FROM Members m WHERE m.PlanId = p.Id) AS MemberCount
+				   (SELECT COUNT(*) FROM Subscriptions s1
+				    INNER JOIN (
+				        SELECT MemberId, MAX(Id) AS MaxId
+				        FROM Subscriptions
+				        GROUP BY MemberId
+				    ) s2 ON s2.MaxId = s1.Id
+				    WHERE s1.PlanId = p.Id) AS MemberCount
 			FROM Plans p
 			LEFT JOIN PlanTypes pt ON pt.Id = p.PlanTypeId
 			ORDER BY p.Id DESC;
@@ -188,7 +194,13 @@ public sealed class PlanService
 			SELECT p.Id, p.Name, p.Description, p.Price, p.Period, p.PlanTypeId, p.Status,
 				   pt.Name AS PlanTypeName,
 				   (SELECT COUNT(*) FROM Trainers t WHERE t.PlanTypeId = p.PlanTypeId) AS TrainerCount,
-				   (SELECT COUNT(*) FROM Members m WHERE m.PlanId = p.Id) AS MemberCount
+				   (SELECT COUNT(*) FROM Subscriptions s1
+				    INNER JOIN (
+				        SELECT MemberId, MAX(Id) AS MaxId
+				        FROM Subscriptions
+				        GROUP BY MemberId
+				    ) s2 ON s2.MaxId = s1.Id
+				    WHERE s1.PlanId = p.Id) AS MemberCount
 			FROM Plans p
 			LEFT JOIN PlanTypes pt ON pt.Id = p.PlanTypeId
 			WHERE p.Id = $id;

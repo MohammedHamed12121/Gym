@@ -6,11 +6,6 @@
              BackgroundColor="#F6F7F9">
 
     <Grid RowDefinitions="Auto,*" Padding="24" RowSpacing="18">
-        <Label Text="أنواع الخطط"
-               FontSize="28"
-               FontAttributes="Bold"
-               TextColor="#18202B" />
-
         <Grid Grid.Row="1"
               ColumnDefinitions="320,*"
               RowDefinitions="Auto,*"
@@ -56,16 +51,6 @@
                     StrokeShape="RoundRectangle 8"
                     Padding="18">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="الأنواع"
-                               FontSize="18"
-                               FontAttributes="Bold"
-                               TextColor="#18202B" />
-                        <Label Text="قائمة بأنواع الخطط المتاحة."
-                               FontSize="13"
-                               TextColor="#647084" />
-                    </VerticalStackLayout>
-
                     <SearchBar Grid.Row="1"
                                x:Name="PlanTypeSearchBar"
                                Placeholder="بحث بالاسم"

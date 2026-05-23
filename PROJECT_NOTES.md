@@ -4,7 +4,7 @@ This document records what has been done so far so the project can be continued 
 
 ## Project Goal
 
-Build a Windows desktop app for a local gym using .NET MAUI. The app is intended to run on one PC at the gym and manage members, subscriptions, attendance, payments, and reports.
+Build a Windows desktop app for a local gym using .NET MAUI. The app is intended to run on one PC at the gym and manage members, subscriptions, attendance, plans, plan types, trainers, and settings.
 
 ## Current Solution Structure
 
@@ -15,7 +15,7 @@ Build a Windows desktop app for a local gym using .NET MAUI. The app is intended
 - Target SDK: `.NET 8`, pinned by `global.json` to `8.0.300`
 - MAUI target framework: `net8.0-windows10.0.19041.0`
 - App title: `إدارة الجيم`
-- Local database: SQLite file named `gym-manager.db`
+- Local database: SQLite file `gym-manager.db` at `FileSystem.AppDataDirectory`
 
 The MAUI project file is named `GymManager.MauiView.csproj`. The physical folder is still `GymManager` because the folder rename was blocked while the project was open/locked by another process. The project name and architecture are already correct.
 
@@ -23,331 +23,162 @@ The MAUI project file is named `GymManager.MauiView.csproj`. The physical folder
 
 The solution is split into three layers:
 
-- `GymManager.Core`
-  - Holds database-shaped models and enums only.
-  - Does not reference Business or MAUI.
-  - Current contents:
-    - `Models/Member.cs` — PlanId (int), PlanName (string)
-    - `Models/PlanType.cs` — Id, Name, Status (Active/NotActive), CreatedAt
-    - `Models/Plan.cs` — Id, Name, Description, Price, Period, PlanTypeId, Status (Active/NotActive), CreatedAt
-    - `Models/Trainer.cs` — Id, Name, Members (csv), Experiences (csv), Courses (csv), YearsOfExperience, StartAt, Status, ActiveAt, SalaryPerMonth, SalaryPerMember, SalaryType, PlanTypeId (required int), CreatedAt
-    - `Enums/MembershipPlan.cs`
-    - `Enums/MembershipStatus.cs`
-    - `Enums/PlanTypeStatus.cs` — Active=1, NotActive=2
-    - `Enums/PlanStatus.cs` — Active=1, NotActive=2
-    - `Enums/Period.cs` — Daily=1, Monthly=2, Quarter=3, Year=4
-    - `Enums/TrainerStatus.cs` — Active=1, NotActive=2
-    - `Enums/SalaryType.cs` — Monthly=1, PerMember=2, MonthlyPlusPerMember=3
-
-- `GymManager.Business`
-  - Holds application logic.
-  - Holds the current SQLite storage service for app data.
-  - References `GymManager.Core`.
-  - Does not reference MAUI.
-  - Current contents:
-    - `Services/MemberDirectoryService.cs` — uses PlanService for plan lookups, stores PlanId/PlanName, includes ClearAllData()
-    - `Services/AttendanceService.cs`
-    - `Services/PlanTypeService.cs` — CRUD for plan types, status toggle, delete, includes GetPlanTypeById()
-    - `Services/PlanService.cs` — CRUD for plans, status toggle, delete, migration for Period column, includes GetPlanDetails() with trainer/member counts
-    - `Services/TrainerService.cs` — CRUD for trainers, salary calculation, status toggle, trainer-plan type relationship, plan type name resolution
-    - `Models/AddMemberRequest.cs`
-    - `Models/DashboardSummary.cs`
-    - `Models/MemberDetails.cs`
-    - `Models/MemberListItem.cs`
-    - `Models/AddPlanTypeRequest.cs`
-    - `Models/PlanTypeListItem.cs`
-    - `Models/AddPlanRequest.cs`
-    - `Models/UpdatePlanRequest.cs`
-    - `Models/PlanListItem.cs` — includes TrainerCount, MemberCount
-    - `Models/PlanDetails.cs` — detail DTO with trainer/member counts
-    - `Models/AddTrainerRequest.cs` — includes PlanTypeId (required int), Experiences, Courses
-    - `Models/TrainerListItem.cs` — includes PlanTypeId, PlanTypeName
-    - `Models/TrainerDetails.cs` — includes PlanTypeName
-
-- `GymManager.MauiView`
-  - Holds only the app UI and page event handling.
-  - References `GymManager.Business`.
-  - Does not contain member subscription rules directly.
-  - Current main UI files:
-    - `App.xaml.cs`
-    - `AppShell.xaml` — 6 flyout items: الرئيسية, سجل الحضور, أنواع الخطط, الخطط, المدربين, الإعدادات
-    - `MainPage.xaml` + `.cs`
-    - `MemberDetailsPage.xaml` + `.cs`
-    - `AttendancePage.xaml` + `.cs`
-    - `PlanTypePage.xaml` + `.cs`
-    - `PlanPage.xaml` + `.cs`
-    - `TrainersPage.xaml` + `.cs`
-    - `TrainerDetailsPage.xaml` + `.cs`
-    - `PlanDetailPage.xaml` + `.cs` — plan info + member/trainer count cards
-    - `SettingsPage.xaml` + `.cs` — clear all data button
-
-Dependency direction:
-
 ```text
 GymManager.MauiView -> GymManager.Business -> GymManager.Core
 ```
 
+### `GymManager.Core`
+Holds database-shaped models and enums only. Does not reference Business or MAUI.
+
+**Models:**
+- `Models/Member.cs` — Id, FullName, PhoneNumber, Height?, Weight?, CreatedAt (no Plan/PlanId/PlanName — those moved to Subscriptions)
+- `Models/PlanType.cs` — Id, Name, Status (Active/NotActive), CreatedAt
+- `Models/Plan.cs` — Id, Name, Description, Price, Period, PlanTypeId, Status (Active/NotActive), CreatedAt
+- `Models/Trainer.cs` — Id, Name, Members (csv), Experiences (csv), Courses (csv), YearsOfExperience, StartAt, Status, ActiveAt, SalaryPerMonth, SalaryPerMember, SalaryType, PlanTypeId (required int), CreatedAt
+- `Models/Subscription.cs` — Id, MemberId, PlanId, TrainerId?, Price, CreatedAt, ActivatedAt, FinishedDate, Status
+- `Models/Attendance.cs` — Id, MemberId, MemberName, AttendDateTime, AttendDay, AttendMonth, AttendYear, PlayType, Status, SubscriptionId?
+
+**Enums:**
+- `Enums/MembershipPlan.cs`
+- `Enums/MembershipStatus.cs`
+- `Enums/SubscriptionStatus.cs` — Active=1, AboutToFinish=2, Finished=3
+- `Enums/PlanTypeStatus.cs` — Active=1, NotActive=2
+- `Enums/PlanStatus.cs` — Active=1, NotActive=2 (also contains `Period` enum: Daily=1, Monthly=2, Quarter=3, Year=4)
+- `Enums/TrainerStatus.cs` — Active=1, NotActive=2
+- `Enums/SalaryType.cs` — Monthly=1, PerMember=2, MonthlyPlusPerMember=3
+
+### `GymManager.Business`
+Holds application logic and SQLite data access. References `GymManager.Core`. Does not reference MAUI.
+
+**Services (all use `Microsoft.Data.Sqlite` 8.0.0 with hardcoded DB path):**
+- `Services/MemberDirectoryService.cs` — Member CRUD, search, dashboard summary, ClearAllData(), creates Subscriptions table, migration drops old Member columns (Plan, StartDate, EndDate, etc.)
+- `Services/SubscriptionService.cs` — Create subscription (with dynamic FinishedDate from Plan.Period), reactivate, search (by member name/id, plan type, trainer, plan), member subscriptions, delegates to PlanService/TrainerService/PlanTypeService for cascading lookups
+- `Services/AttendanceService.cs` — Check-in (with SubscriptionId), today/month counts, member attendance history with date filters, search by member ID
+- `Services/PlanTypeService.cs` — CRUD, status toggle, delete, GetPlanTypeById()
+- `Services/PlanService.cs` — CRUD, status toggle, delete, GetPlanDetails() with trainer/member counts (via Subscriptions subquery), Period migration
+- `Services/TrainerService.cs` — CRUD, salary calculation (Monthly/PerMember/MonthlyPlusPerMember), status toggle, AssignMemberToTrainer(), FormatList(), GetTrainersByPlanTypeId(), PlanTypeId migration
+
+**Business DTOs:**
+- `Models/AddMemberRequest.cs` — FullName, PhoneNumber, Height?, Weight? (no plan fields — decoupled)
+- `Models/MemberListItem.cs` — Includes Plan/Status from latest subscription (joined via MAX(Id) subquery)
+- `Models/MemberDetails.cs` — Basic info + Height/Weight text
+- `Models/AddSubscriptionRequest.cs` — MemberId, PlanId, ActivatedAt, TrainerId?
+- `Models/SubscriptionListItem.cs` — Status (calculated dynamically), HasAttendedToday, CanCheckIn, CanReactivate
+- `Models/SubscriptionDetails.cs`
+- `Models/AddPlanTypeRequest.cs`, `Models/PlanTypeListItem.cs`
+- `Models/AddPlanRequest.cs`, `Models/UpdatePlanRequest.cs`
+- `Models/PlanListItem.cs` — includes TrainerCount (from Trainers via PlanTypeId), MemberCount (from Subscriptions via latest per member)
+- `Models/PlanDetails.cs`
+- `Models/AddTrainerRequest.cs` — includes PlanTypeId (required int), Experiences, Courses
+- `Models/TrainerListItem.cs` — includes PlanTypeId, PlanTypeName
+- `Models/TrainerDetails.cs` — includes PlanTypeName, MembersCountText
+- `Models/DashboardSummary.cs` — ActiveSubscriptions, AboutToFinishSubscriptions, TodayCheckIns, FinishedSubscriptions
+
+### `GymManager.MauiView`
+Holds only the app UI and page event handling. References `GymManager.Business`. Does not contain business rules directly.
+
+**Pages:**
+- `App.xaml.cs`
+- `AppShell.xaml` — 7 flyout items: الرئيسية, الاشتراكات, سجل الحضور, أنواع الخطط, الخطط, المدربين, الإعدادات
+- `MainPage.xaml` + `.cs` — Dashboard (4 summary cards), add member form, member list (no check-in button)
+- `SubscriptionPage.xaml` + `.cs` — Add subscription form (member ID entry with auto-resolve, plan type→period→plan cascade, trainer picker, date), subscription list with search/filters/reactivate
+- `MemberDetailsPage.xaml` + `.cs` — Member info + subscription history (each with check-in button) + attendance history with date filters
+- `AttendancePage.xaml` + `.cs` — Today's attendance list, today/month counts, search by member ID
+- `PlanTypePage.xaml` + `.cs` — Add/search/toggle/delete plan types
+- `PlanPage.xaml` + `.cs` — Add/edit/duplicate/search/period filter/toggle/delete plans
+- `PlanDetailPage.xaml` + `.cs` — Plan info + member/trainer stat cards
+- `TrainersPage.xaml` + `.cs` — Add (with multi-line experiences/courses, plan type picker), search, filter by plan type
+- `TrainerDetailsPage.xaml` + `.cs` — Full info + bulleted lists + activate button
+- `SettingsPage.xaml` + `.cs` — Clear all data button with confirmation
+
+**Navigation:**
+- `AppShell.xaml.cs` — Routes: MemberDetailsPage, SubscriptionPage, PlanTypePage, PlanPage, TrainerDetailsPage, PlanDetailPage
+- Windows Shell handler in `MauiProgram.cs` sets `NavigationView.FlowDirection = RightToLeft` for flyout on right, but `NavigationViewBackButton.FlowDirection = LeftToRight` so back button stays correct
+
 ## Completed Work
 
-### Initial MAUI App
+### Architecture & Setup
+- Created .NET 8 MAUI app for Windows (`net8.0-windows10.0.19041.0`).
+- Added `WindowsSdkPackageVersion` for Windows App SDK compatibility.
+- Set up strict 3-layer architecture (Core → Business → MauiView).
+- All services instantiated inline via `new ServiceName(Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"))`.
+- Arabic RTL throughout (culture `ar-EG`, XAML `FlowDirection="RightToLeft"`).
+- Shell flyout on right via native `NavigationView.FlowDirection = RightToLeft`.
+- Git ignores `*.db`, `*.sqlite`, `*.sqlite3`.
 
-- Created a .NET MAUI app for Windows.
-- Limited the app to one local Windows PC.
-- Added the project to `GymSystem.sln`.
-- Added `WindowsSdkPackageVersion` because the Windows App SDK required it.
-- Retargeted the app to .NET 8 for Visual Studio compatibility.
+### Members & Subscriptions (Decoupled)
+- Members are created independently with just name, phone, optional height/weight.
+- No seed data — all added manually via the add member form on MainPage.
+- Member IDs auto-generated by SQLite (`INTEGER PRIMARY KEY AUTOINCREMENT`).
+- Subscriptions are created separately (from SubscriptionPage or MemberDetailsPage).
+- A member can have multiple subscriptions over time (subscription history).
+- Subscription status calculated dynamically from `FinishedDate`:
+  - Finished if `FinishedDate < today`
+  - AboutToFinish if `FinishedDate <= today + 7 days`
+  - Active otherwise
+- The member list shows the latest subscription per member via `MAX(Id)` subquery.
+- Search: by member ID (numeric, exact match) or name (LIKE).
+- `CanCheckIn` on member list only when the member has an active subscription.
 
-### Main Screen
+### Attendance (Linked to Subscriptions)
+- Check-in button appears **per subscription** on `MemberDetailsPage`.
+- Each attendance record stores `SubscriptionId` to identify which subscription the member attended under.
+- Attendance records track: MemberId, MemberName, AttendDateTime, PlayType (plan name), SubscriptionId.
+- Check-in is hidden for finished subscriptions.
+- Checkmark (✓) appears if already checked in today for that subscription.
+- Attendance history on MemberDetailsPage with year/month/day filter pickers.
+- AttendancePage shows today's records with summary cards (today count, month count).
+- Dashboard shows today's check-in count.
 
-- Replaced the default MAUI counter page with a gym dashboard.
-- Added dashboard counters for:
-  - Active members.
-  - Members ending soon.
-  - Today's check-ins.
-  - Expired subscriptions.
-- Added a member form.
-- Added an in-memory member list.
-- Added search by member name, phone, or subscription plan.
-- Selecting a member from the list opens the member details page.
+### Plan Types & Plans
+- Plan types are categories (e.g., "تخسيس", "تضخيم") with Active/NotActive status.
+- Plans are specific offerings with name, description, price, period (Daily/Monthly/Quarter/Year), and a PlanTypeId.
+- PlanType picker in plan form shows only active plan types.
+- Plans can be duplicated, searched, filtered by period, enabled/disabled, deleted.
+- `PlanDetailPage` shows plan info with member count (from Subscriptions) and trainer count (from Trainers via PlanTypeId).
+- Trainer count on plan = count of trainers whose `PlanTypeId` matches the plan's `PlanTypeId`.
 
-### Navigation Shell
+### Trainers
+- Trainers belong to a PlanType (training category), not a specific plan.
+- Salary types: Monthly, PerMember (× member count), MonthlyPlusPerMember (base + per-head).
+- `SalaryTotal` is calculated dynamically — not stored in DB.
+- Lists (Members, Experiences, Courses) stored as comma-separated text.
+- `FormatList()` converts to bulleted display (`• item`).
+- Experiences and Courses input via multi-line Editor.
+- Trainers can be activated/deactivated.
+- When a subscription is created with a trainer, the member name is appended to the trainer's `Members` field via `AssignMemberToTrainer()`.
 
-- Added a MAUI Shell sidebar/flyout in `AppShell.xaml`.
-- The sidebar currently has six items: `الرئيسية`, `سجل الحضور`, `أنواع الخطط`, `الخطط`, `المدربين`, `الإعدادات`.
-- The sidebar has an Arabic header for the local gym system.
-- The Shell itself is not globally right-to-left so the Windows minimize, maximize, and close buttons stay on the right.
-- Future pages should be added as new `FlyoutItem` or `ShellContent` entries in `AppShell.xaml`.
+### Database Design
+- Single file: `gym-manager.db`.
+- Tables: `Members`, `Subscriptions`, `Attendance`, `PlanTypes`, `Plans`, `Trainers`.
+- `Subscriptions` table created in both `MemberDirectoryService.InitializeDatabase()` and `SubscriptionService.InitializeDatabase()` (since MemberDirectoryService queries it directly).
+- Migrations: all old Member columns (Plan, StartDate, EndDate, IsCanceled, CanceledAt, PlanId, PlanName, TrainerId, TrainerName) are dropped via `ALTER TABLE DROP COLUMN` on first run if detected via `PRAGMA table_info`.
+- Column migrations: `Height`/`Weight` on Members, `Period` on Plans, `PlanTypeId` on Trainers, `SubscriptionId` on Attendance — all via try-catch `ALTER TABLE ADD COLUMN`.
+- `SubscriptionId` on Attendance is nullable (old records remain valid).
 
-### Member Details Page
-
-- Added a dedicated Arabic page for member information.
-- Shows member ID, name, phone, plan, start date, end date, registration date, subscription status, and remaining/expired days.
-- The page loads data from SQLite through `MemberDirectoryService`.
-- The route is registered in `AppShell.xaml.cs`.
-- The page includes an `إلغاء العضوية` button.
-- Canceling a membership keeps the member record, changes the status to `ملغي`, stores the cancellation date, and hides the cancel button.
-
-### Arabic Support
-
-- Arabic is the default user-facing language.
-- App culture is set to `ar-EG`.
-- Main content uses right-to-left layout.
-- The Windows title bar remains normal so minimize, maximize, and close buttons stay on the right.
-- Visible UI text, placeholders, plan names, status names, validation messages, and dates are Arabic.
-
-### Add Member Form
-
-- `رقم العضوية` is generated automatically by the system when adding a member.
-- Input text color was fixed so typed text is visible.
-- Separate labels were removed where placeholders are enough.
-- Form inputs now use clearer background colors and consistent height.
-- Plans are now selected via a three-level cascade: Period filter → PlanType filter → Plan picker.
-- The period filter defaults to `شهري`.
-- Plan picker shows plan name + price, filtered by selected period and plan type.
-- `AddMemberRequest` now carries `PlanId` (int) and `PlanName` instead of a hardcoded plan name.
-- `Member` model stores `PlanId` and `PlanName` in the database.
-- `MemberDirectoryService` uses `PlanService` internally to look up plan duration from the plan's `Period`.
-- Old `MembershipPlan` enum column is kept for backward compatibility with existing records.
-
-### Architecture Split
-
-- Added `GymManager.Core` for models/enums.
-- Added `GymManager.Business` for application logic.
-- Renamed the MAUI project file to `GymManager.MauiView.csproj`.
-- Wired project references:
-  - Business references Core.
-  - MauiView references Business.
-- Moved member add/search/dashboard logic out of `MainPage.xaml.cs` into `MemberDirectoryService`.
-- `MainPage.xaml.cs` now only handles UI events, form clearing, and binding refresh.
-
-### SQLite Storage
-
-- Added `Microsoft.Data.Sqlite` to `GymManager.Business`.
-- `MemberDirectoryService` now stores members in a SQLite database instead of an in-memory list.
-- The MAUI app passes the database path to the business service:
-  - `Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db")`
-- The service automatically creates the database folder if needed.
-- The service automatically creates the `Members` table on first run.
-- Existing databases are migrated automatically with cancellation columns when needed.
-- **No seed data** — all data is added manually by the user.
-- New members are saved permanently and should remain available after closing and reopening the app.
-- Member IDs are generated by SQLite and stored in the `Members.Id` primary key, so duplicates are not allowed.
-- Searching with a normal ID number, for example `4`, returns only the member whose ID is exactly `4`.
-- Phone number search still works for numbers that start with `0`.
-- Search also supports member name and subscription plan.
-- The local database file is ignored by Git through `.gitignore` using `*.db`, `*.sqlite`, and `*.sqlite3`.
-
-### Members Grid Limit
-
-- **File:** `GymManager.Business/Services/MemberDirectoryService.cs`
-- Changed `.Take(100)` to `.Take(30)` in both return paths of `SearchMembers()` to limit the members grid to 30 members.
-
-### Attendance Model
-
-- **File:** `GymManager.Core/Models/Attendance.cs`
-- Created with fields: `Id`, `MemberId`, `MemberName`, `AttendDateTime`, `AttendDay`, `AttendMonth`, `AttendYear`, `PlayType`, `Status`.
-
-### Attendance Service
-
-- **File:** `GymManager.Business/Services/AttendanceService.cs`
-- Created with operations:
-  - `CheckIn(memberId, memberName, playType)` — records attendance with current timestamp
-  - `GetTodayAttendance()` — returns all check-ins for today
-  - `GetAttendanceByDate(date)` — filter attendance by specific date
-  - `GetAttendanceByMember(memberId)` — filter attendance by member
-  - `SearchAttendance(searchText)` — search attendance by member name or play type
-  - `GetTodayCheckInCount()` — returns today's check-in count for the dashboard
-- Uses SQLite with auto-created `Attendance` table, following the same patterns as `MemberDirectoryService`.
-
-### Attendance Summary Model
-
-- **File:** `GymManager.Business/Models/AttendanceSummary.cs`
-- Created record with `TodayCount` and `MonthCount`.
-
-### AttendanceService Extended
-
-- Added `GetAttendanceSummary()` — returns today and month counts.
-- Added `GetMonthCheckInCount(year, month)` — monthly check-in count.
-
-### Attendance Page
-
-- **Files:** `GymManager/AttendancePage.xaml` and `AttendancePage.xaml.cs`
-- New page accessible from the sidebar ("سجل الحضور").
-- Shows summary cards: today's attendance count and this month's attendance count.
-- Shows a grid of today's attendance records with member name, time, and play type.
-- Includes a search bar to filter attendance by member name.
-
-### Check-In Button in Members Grid
-
-- **File:** `GymManager/MainPage.xaml`
-- Added a "حضور" button in each member card in the `CollectionView` item template.
-- **File:** `GymManager/MainPage.xaml.cs`
-- Added `AttendanceService` instance.
-- Added `OnCheckInClicked` handler that calls `attendanceService.CheckIn()` with the member's ID, name, and plan.
-- Updated dashboard check-in count to use `attendanceService.GetTodayCheckInCount()` instead of hardcoded 0.
-
-### Membership Plans And Statuses
-
-- Plans currently supported:
-  - `شهري`
-  - `ربع سنوي`
-  - `سنوي`
-  - `يومي`
-- Statuses currently supported:
-  - `نشط`
-  - `تجديد قريب`
-  - `منتهي`
-  - `ملغي`
-
-### PlanType Management
-
-- **Files:** `GymManager.Core/Models/PlanType.cs`, `GymManager.Core/Enums/PlanTypeStatus.cs`
-- Added `PlanType` entity with fields: Id, Name, Status (Active/NotActive), CreatedAt.
-- **Files:** `GymManager.Business/Services/PlanTypeService.cs`, `GymManager.Business/Models/AddPlanTypeRequest.cs`, `GymManager.Business/Models/PlanTypeListItem.cs`
-- `PlanTypeService` provides:
-  - `AddPlanType(request)` — inserts a new plan type with Active status
-  - `GetAllPlanTypes()` — returns all plan types with status display info
-  - `SetPlanTypeStatus(id, status)` — toggle between Active/NotActive
-  - `GetPlanTypeById(id)` — single plan type lookup (used by TrainerService)
-  - **No seed data** — all plan types added manually
-- **Files:** `GymManager/PlanTypePage.xaml` and `PlanTypePage.xaml.cs`
-- Accessible from sidebar ("أنواع الخطط").
-- Left panel: form to add a new plan type (name input + add button).
-- Right panel: list of plan types with search, status badge, toggle button (تعطيل/تفعيل), and delete button.
-
-### Plan Management
-
-- **Files:** `GymManager.Core/Models/Plan.cs`, `GymManager.Core/Enums/PlanStatus.cs`
-- Added `Plan` entity with fields: Id, Name, Description, Price, Period (Daily/Monthly/Quarter/Year), PlanTypeId (FK), Status (Active/NotActive), CreatedAt.
-- **Files:** `GymManager.Business/Services/PlanService.cs`, `GymManager.Business/Models/AddPlanRequest.cs`, `GymManager.Business/Models/UpdatePlanRequest.cs`, `GymManager.Business/Models/PlanListItem.cs`
-- `PlanService` provides:
-  - `AddPlan(request)` — insert new plan (includes Period)
-  - `UpdatePlan(request)` — update name, description, price, period, plan type
-  - `DeletePlan(id)` — permanently delete a plan
-  - `SetPlanStatus(id, status)` — enable/disable a plan
-  - `GetAllPlans()` — join with PlanTypes for type name, includes Period name, includes trainer count (via PlanTypeId match) and member count
-  - `GetPlanById(id)` — single plan lookup for editing
-  - `GetPlanDetails(id)` — full detail record for PlanDetailPage
-  - Automatic migration adds `Period` column to existing `Plans` tables, and `PlanTypeId` column to existing `Trainers` tables
-  - Validation for add and update requests
-- **Files:** `GymManager/PlanPage.xaml` and `PlanPage.xaml.cs`
-- Accessible from sidebar ("الخطط").
-- Left panel: form to add or edit a plan (name, description, price, period picker, plan type picker, save/cancel buttons). The form switches to edit mode when "تعديل" is clicked, with a "حفظ التعديلات" button and "إلغاء" button.
-- Right panel: list of plans as cards showing name, description, price, period, plan type, status badge, trainer count, member count, and action buttons: تفاصيل, تعديل, نسخ, تعطيل/تفعيل, حذف.
-
-### PlanTypePage Enhancements
-
-- Added search bar (بحث بالاسم) to filter plan types in real time.
-- Added delete button (حذف) with confirmation dialog for each plan type.
-
-### PlanPage Enhancements
-
-- Added duplicate button (نسخ) that copies plan info into the add form without setting edit mode, so the user can modify and save as a new plan.
-- Added period filter (تصفية بالمدة) with options: الكل, يومي, شهري, ربع سنوي, سنوي.
-- Added search bar (بحث بالاسم) to filter plans by name. Filters combine with period filter.
-- Added `ApplyFilters()` call in `RefreshPlans()` to guarantee grid updates (fixes bug where setting filter controls didn't trigger events if values were unchanged).
-
-### PlanDetailPage (New)
-
-- **Files:** `GymManager/PlanDetailPage.xaml` and `PlanDetailPage.xaml.cs`
-- Navigated from the "تفاصيل" button on each plan card in PlanPage.
-- Displays plan name, status badge, price, period, plan type.
-- Two stat cards: member count (blue) and trainer count (green) — trainer count counts trainers whose PlanTypeId matches the plan's PlanTypeId.
-- Description section.
-- Route registered in `AppShell.xaml.cs`.
-
-### Trainer Management
-
-- **Files:** `GymManager.Core/Models/Trainer.cs`, `GymManager.Core/Enums/TrainerStatus.cs`, `GymManager.Core/Enums/SalaryType.cs`
-- `Trainer` entity with fields: Id, Name, Members (comma-separated), Experiences (comma-separated), Courses (comma-separated), YearsOfExperience, StartAt, Status (Active/NotActive), ActiveAt, SalaryPerMonth, SalaryPerMember, SalaryType (Monthly/PerMember/MonthlyPlusPerMember), PlanTypeId (required int), CreatedAt.
-- `SalaryTotal` is calculated based on `SalaryType`:
-  - `Monthly` → `SalaryPerMonth`
-  - `PerMember` → `SalaryPerMember * memberCount`
-  - `MonthlyPlusPerMember` → `SalaryPerMonth + (SalaryPerMember * memberCount)`
-- **File:** `GymManager.Business/Services/TrainerService.cs`
-  - `AddTrainer(request)` — inserts new trainer with PlanTypeId (defaults to Active)
-  - `ToggleStatus(id)` — toggles Active/NotActive, sets `ActiveAt` when activating
-  - `GetAllTrainers()` — returns list with calculated salary total, LEFT JOINs PlanTypes for plan type name
-  - `GetTrainerById(id)` — single trainer lookup (includes PlanTypeId)
-  - `GetTrainerDetails(id)` — detail record with resolved plan type name
-  - Validation enforces required salary fields per salary type
-  - Automatic migration adds `PlanTypeId` column to existing `Trainers` tables
-- **Files:** `GymManager/TrainersPage.xaml` and `TrainersPage.xaml.cs`
-  - Accessible from sidebar ("المدربين").
-  - Left panel: add form with name, years of experience, salary type picker, salary per month, salary per member, Experiences (multi-line Editor), Courses (multi-line Editor), PlanType picker (required), start date.
-  - Right panel: grid with search by name/ID and filter by plan type. Shows ID, name, years, plan type name, salary type, salary total, member count, status badge.
-  - Selecting a trainer opens the trainer details page.
-- **Files:** `GymManager/TrainerDetailsPage.xaml` and `TrainerDetailsPage.xaml.cs`
-  - Shows full trainer info: name, years, salary breakdown, start date, activation date, plan type, members, experiences (bulleted list), courses (bulleted list).
-  - "تفعيل المدرب" button appears for inactive trainers.
-  - Route registered in `AppShell.xaml.cs` using `QueryProperty`.
-
-### Settings Page (New)
-
-- **Files:** `GymManager/SettingsPage.xaml` and `SettingsPage.xaml.cs`
-- Accessible from sidebar ("الإعدادات").
-- Contains a "مسح جميع البيانات" button with warning description.
-- `ClearAllData()` in `MemberDirectoryService` deletes all rows from all tables (Attendance, Members, Trainers, Plans, PlanTypes).
-- Dialog confirmation before clearing.
-
-### Experiences & Courses Input & Display
-
-- **TrainersPage.xaml** — Experiences and Courses use multi-line `Editor` (HeightRequest=100, ~5 lines) instead of single-line `Entry`.
-- **TrainerService** — `FormatList()` converts comma-separated text to a bulleted list (`• item`) for display.
-- **TrainerDetailsPage** — Experiences and Courses display as bulleted list (not plain comma text).
+### Key Decisions
+- **No seed data** — all data entered manually by the user.
+- **Members and subscriptions decoupled** — members exist without plans.
+- **Status calculated dynamically** — subscription status from `FinishedDate`, not stored in DB.
+- **Trainer ↔ PlanType** — trainer attached to category, not specific plan.
+- **Comma-separated lists** — trainer members/experiences/courses stored as text for simplicity.
+- **Inline service instantiation** — no DI; each page creates its own service instances.
 
 ## Current Limitations
 
-- Attendance check-in is wired into the UI via a button in the members grid.
-- Dedicated attendance page available from the sidebar to view daily and monthly records.
-- There is no edit/delete member workflow yet.
-- There are no reports yet.
-- No seed data — all data entered manually.
+- No edit/delete member workflow (members can't be modified or removed).
+- No edit subscription workflow.
+- No reports (revenue, attendance trends, etc.).
+- No export/backup functionality.
+- No pagination — member list limited to 30, subscription list to 50.
+- No localization/resx — all Arabic strings hardcoded.
 
-## Recommended Next Step
+## Recommended Next Steps
 
-Add member edit/delete workflows and then expand SQLite tables for payments and attendance. The likely next structure is:
-
-- Add database entities/configuration in `GymManager.Core`.
-- Keep repository/storage services in `GymManager.Business`.
-- Keep `GymManager.MauiView` calling business services only.
+Potential areas to work on:
+1. Member edit/delete functionality.
+2. Subscription edit functionality.
+3. Reports page (revenue by period, attendance trends, trainer performance).
+4. Data export (Excel/CSV).
+5. Backup/restore functionality.
+6. Subscription renewal with price adjustments.

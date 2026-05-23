@@ -27,7 +27,7 @@
                     Padding="22">
                 <VerticalStackLayout Spacing="18">
                     <Grid ColumnDefinitions="*,*"
-                          RowDefinitions="Auto,Auto"
+                          RowDefinitions="Auto,Auto,Auto"
                           ColumnSpacing="16"
                           RowSpacing="16">
                         <VerticalStackLayout Spacing="6">
@@ -41,6 +41,16 @@
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Grid.Row="1" Spacing="6">
+                            <Label Text="الطول" FontSize="13" TextColor="#647084" />
+                            <Label Text="{Binding HeightText}" FontSize="18" TextColor="#18202B" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="6">
+                            <Label Text="الوزن" FontSize="13" TextColor="#647084" />
+                            <Label Text="{Binding WeightText}" FontSize="18" TextColor="#18202B" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Row="2" Spacing="6">
                             <Label Text="معلومات النظام" FontSize="13" TextColor="#647084" />
                             <Label Text="{Binding CreatedAtText}" FontSize="16" TextColor="#18202B" />
                         </VerticalStackLayout>
@@ -123,14 +133,39 @@
                                                    TextColor="#647084" />
                                         </HorizontalStackLayout>
 
-                                        <HorizontalStackLayout Grid.Row="2" Spacing="8">
-                                            <Label Text="المدرب:"
-                                                   FontSize="13"
-                                                   TextColor="#647084" />
-                                            <Label Text="{Binding TrainerName}"
-                                                   FontSize="13"
-                                                   TextColor="#18202B" />
-                                        </HorizontalStackLayout>
+                                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <HorizontalStackLayout Spacing="8">
+                                                <Label Text="المدرب:"
+                                                       FontSize="13"
+                                                       TextColor="#647084" />
+                                                <Label Text="{Binding TrainerName}"
+                                                       FontSize="13"
+                                                       TextColor="#18202B" />
+                                            </HorizontalStackLayout>
+
+                                            <HorizontalStackLayout Grid.Column="1" Spacing="6"
+                                                                  VerticalOptions="Center">
+                                                <Button Text="حضور"
+                                                        FontSize="11" Padding="8,4"
+                                                        BackgroundColor="#2563EB"
+                                                        TextColor="#FFFFFF"
+                                                        CornerRadius="4"
+                                                        Clicked="OnSubscriptionCheckInClicked"
+                                                        IsVisible="{Binding CanCheckIn}">
+                                                    <Button.Triggers>
+                                                        <DataTrigger TargetType="Button"
+                                                                     Binding="{Binding HasAttendedToday}"
+                                                                     Value="True">
+                                                            <Setter Property="IsVisible" Value="False" />
+                                                        </DataTrigger>
+                                                    </Button.Triggers>
+                                                </Button>
+                                                <Label Text="✓"
+                                                       FontSize="18" TextColor="#22A06B"
+                                                       FontAttributes="Bold"
+                                                       IsVisible="{Binding HasAttendedToday}" />
+                                            </HorizontalStackLayout>
+                                        </Grid>
                                     </Grid>
                                 </Border>
                             </DataTemplate>

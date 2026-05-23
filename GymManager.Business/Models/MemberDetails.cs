@@ -5,4 +5,6 @@ public sealed record MemberDetails(
 	string MemberIdText,
 	string Name,
 	string Phone,
+	string HeightText,
+	string WeightText,
 	string CreatedAtText);

@@ -8,8 +8,6 @@ public partial class MainPage : ContentPage
 {
 	private readonly MemberDirectoryService memberDirectoryService = new(
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
-	private readonly AttendanceService attendanceService = new(
-		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly ObservableCollection<MemberListItem> filteredMembers = [];
 
 	public MainPage()
@@ -31,9 +29,14 @@ public partial class MainPage : ContentPage
 		FormMessageLabel.Text = string.Empty;
 		FormMessageLabel.TextColor = Color.FromArgb("#C2410C");
 
+		decimal? height = decimal.TryParse(HeightEntry.Text?.Trim(), out var h) ? h : null;
+		decimal? weight = decimal.TryParse(WeightEntry.Text?.Trim(), out var w) ? w : null;
+
 		var request = new AddMemberRequest(
 			FullName: NameEntry.Text?.Trim() ?? string.Empty,
-			PhoneNumber: PhoneEntry.Text?.Trim() ?? string.Empty);
+			PhoneNumber: PhoneEntry.Text?.Trim() ?? string.Empty,
+			Height: height,
+			Weight: weight);
 
 		if (!memberDirectoryService.IsValidAddMemberRequest(request, out var validationMessage))
 		{
@@ -65,28 +68,12 @@ public partial class MainPage : ContentPage
 		await Shell.Current.GoToAsync($"{nameof(MemberDetailsPage)}?memberId={member.MemberId}");
 	}
 
-	private void OnCheckInClicked(object sender, EventArgs e)
-	{
-		if (sender is not Button button || button.BindingContext is not MemberListItem member)
-		{
-			return;
-		}
-
-		attendanceService.CheckIn(member.MemberId, member.Name, member.Plan);
-		RefreshMembers();
-	}
-
 	private void RefreshMembers()
 	{
-		var todayAttendees = attendanceService.GetTodayAttendance()
-			.Select(a => a.MemberId)
-			.ToHashSet();
-
 		filteredMembers.Clear();
 
 		foreach (var member in memberDirectoryService.SearchMembers(MemberSearchBar.Text))
 		{
-			member.IsCheckedIn = todayAttendees.Contains(member.MemberId);
 			filteredMembers.Add(member);
 		}
 
@@ -107,5 +94,7 @@ public partial class MainPage : ContentPage
 	{
 		NameEntry.Text = string.Empty;
 		PhoneEntry.Text = string.Empty;
+		HeightEntry.Text = string.Empty;
+		WeightEntry.Text = string.Empty;
 	}
 }

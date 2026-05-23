@@ -19,4 +19,6 @@ public sealed class Attendance
 	public string PlayType { get; set; } = string.Empty;
 
 	public string Status { get; set; } = string.Empty;
+
+	public int? SubscriptionId { get; set; }
 }

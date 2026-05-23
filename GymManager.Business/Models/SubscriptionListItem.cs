@@ -25,4 +25,8 @@ public sealed class SubscriptionListItem
 	public string StatusColorHex { get; set; } = string.Empty;
 
 	public bool CanReactivate { get; set; }
+
+	public bool HasAttendedToday { get; set; }
+
+	public bool CanCheckIn { get; set; }
 }

@@ -57,9 +57,18 @@ public partial class MemberDetailsPage : ContentPage
 
 	private void LoadSubscriptions()
 	{
+		var today = DateTime.Today;
+		var todayAttendance = attendanceService.GetMemberAttendanceFiltered(memberId, today.Year, today.Month, today.Day, 1000);
+		var attendedSubscriptionIds = todayAttendance
+			.Where(a => a.SubscriptionId.HasValue)
+			.Select(a => a.SubscriptionId!.Value)
+			.ToHashSet();
+
 		subscriptions.Clear();
 		foreach (var sub in subscriptionService.GetMemberSubscriptions(memberId))
 		{
+			sub.HasAttendedToday = attendedSubscriptionIds.Contains(sub.Id);
+			sub.CanCheckIn = sub.Status != "منتهي";
 			subscriptions.Add(sub);
 		}
 	}
@@ -144,5 +153,16 @@ public partial class MemberDetailsPage : ContentPage
 	private async void OnBackClicked(object sender, EventArgs e)
 	{
 		await Shell.Current.GoToAsync("..");
+	}
+
+	private void OnSubscriptionCheckInClicked(object sender, EventArgs e)
+	{
+		if (sender is not Button button || button.BindingContext is not SubscriptionListItem sub)
+		{
+			return;
+		}
+
+		attendanceService.CheckIn(memberId, sub.MemberName, sub.Id, sub.PlanName);
+		LoadSubscriptions();
 	}
 }
