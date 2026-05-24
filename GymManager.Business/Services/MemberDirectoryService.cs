@@ -36,18 +36,87 @@ public sealed class MemberDirectoryService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			INSERT INTO Members (FullName, PhoneNumber, Height, Weight, CreatedAt)
-			VALUES ($fullName, $phoneNumber, $height, $weight, $createdAt);
+			INSERT INTO Members (FullName, PhoneNumber, DateOfBirth, CreatedAt)
+			VALUES ($fullName, $phoneNumber, $dateOfBirth, $createdAt);
 			SELECT last_insert_rowid();
 			""";
 
 		command.Parameters.AddWithValue("$fullName", request.FullName.Trim());
 		command.Parameters.AddWithValue("$phoneNumber", request.PhoneNumber.Trim());
-		command.Parameters.AddWithValue("$height", (object?)request.Height ?? DBNull.Value);
-		command.Parameters.AddWithValue("$weight", (object?)request.Weight ?? DBNull.Value);
+		command.Parameters.AddWithValue("$dateOfBirth", request.DateOfBirth.HasValue ? ToDatabaseDate(request.DateOfBirth.Value.Date) : (object)DBNull.Value);
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
 
 		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+	}
+
+	public void UpdateMember(int memberId, string fullName, string phoneNumber, DateTime? dateOfBirth)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			UPDATE Members
+			SET FullName = $fullName,
+				PhoneNumber = $phoneNumber,
+				DateOfBirth = $dateOfBirth
+			WHERE Id = $id;
+			""";
+
+		command.Parameters.AddWithValue("$id", memberId);
+		command.Parameters.AddWithValue("$fullName", fullName.Trim());
+		command.Parameters.AddWithValue("$phoneNumber", phoneNumber.Trim());
+		command.Parameters.AddWithValue("$dateOfBirth", dateOfBirth.HasValue ? ToDatabaseDate(dateOfBirth.Value.Date) : (object)DBNull.Value);
+		command.ExecuteNonQuery();
+	}
+
+	public int AddMeasurement(int memberId, decimal height, decimal weight)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			INSERT INTO MemberMeasurements (MemberId, Height, Weight, CreatedAt)
+			VALUES ($memberId, $height, $weight, $createdAt);
+			SELECT last_insert_rowid();
+			""";
+
+		command.Parameters.AddWithValue("$memberId", memberId);
+		command.Parameters.AddWithValue("$height", height);
+		command.Parameters.AddWithValue("$weight", weight);
+		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
+
+		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+	}
+
+	public IReadOnlyList<MemberMeasurementListItem> GetMeasurementHistory(int memberId)
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			SELECT Id, Height, Weight, CreatedAt
+			FROM MemberMeasurements
+			WHERE MemberId = $memberId
+			ORDER BY CreatedAt DESC;
+			""";
+
+		command.Parameters.AddWithValue("$memberId", memberId);
+
+		using var reader = command.ExecuteReader();
+		var items = new List<MemberMeasurementListItem>();
+
+		while (reader.Read())
+		{
+			items.Add(new MemberMeasurementListItem
+			{
+				Id = reader.GetInt32(0),
+				HeightText = $"{reader.GetDecimal(1):F1} سم",
+				WeightText = $"{reader.GetDecimal(2):F1} كجم",
+				Date = FromDatabaseDate(reader.GetString(3))
+			});
+		}
+
+		return items;
 	}
 
 	public string GetMemberName(int memberId)
@@ -146,9 +215,15 @@ public sealed class MemberDirectoryService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, FullName, PhoneNumber, Height, Weight, CreatedAt
-			FROM Members
-			WHERE Id = $id;
+			SELECT m.Id, m.FullName, m.PhoneNumber, m.DateOfBirth, m.CreatedAt,
+				   mm.Height, mm.Weight
+			FROM Members m
+			LEFT JOIN (
+				SELECT MemberId, Height, Weight, MAX(Id) AS MaxId
+				FROM MemberMeasurements
+				GROUP BY MemberId
+			) mm ON mm.MemberId = m.Id
+			WHERE m.Id = $id;
 			""";
 
 		command.Parameters.AddWithValue("$id", memberId);
@@ -159,17 +234,28 @@ public sealed class MemberDirectoryService
 			return null;
 		}
 
-		var height = reader.IsDBNull(3) ? (decimal?)null : reader.GetDecimal(3);
-		var weight = reader.IsDBNull(4) ? (decimal?)null : reader.GetDecimal(4);
+		var dateOfBirth = reader.IsDBNull(3) ? (DateTime?)null : FromDatabaseDate(reader.GetString(3));
+		var height = reader.IsDBNull(5) ? (decimal?)null : reader.GetDecimal(5);
+		var weight = reader.IsDBNull(6) ? (decimal?)null : reader.GetDecimal(6);
+
+		var ageText = dateOfBirth.HasValue
+			? CalculateAge(dateOfBirth.Value)
+			: string.Empty;
+
+		var dateOfBirthText = dateOfBirth.HasValue
+			? dateOfBirth.Value.ToString("dd MMMM yyyy")
+			: string.Empty;
 
 		return new MemberDetails(
 			MemberId: reader.GetInt32(0),
 			MemberIdText: $"رقم العضوية: {reader.GetInt32(0)}",
 			Name: reader.GetString(1),
 			Phone: reader.GetString(2),
-			HeightText: height.HasValue ? $"{height.Value:F1} سم" : string.Empty,
-			WeightText: weight.HasValue ? $"{weight.Value:F1} كجم" : string.Empty,
-			CreatedAtText: $"تاريخ التسجيل: {FromDatabaseDate(reader.GetString(5)):dd MMMM yyyy}");
+			DateOfBirthText: dateOfBirthText,
+			AgeText: ageText,
+			CurrentHeightText: height.HasValue ? $"{height.Value:F1} سم" : string.Empty,
+			CurrentWeightText: weight.HasValue ? $"{weight.Value:F1} كجم" : string.Empty,
+			CreatedAtText: $"تاريخ التسجيل: {FromDatabaseDate(reader.GetString(4)):dd MMMM yyyy}");
 	}
 
 	public DashboardSummary GetDashboardSummary()
@@ -220,6 +306,7 @@ public sealed class MemberDirectoryService
 		command.CommandText = """
 			DELETE FROM Attendance;
 			DELETE FROM Subscriptions;
+			DELETE FROM MemberMeasurements;
 			DELETE FROM Members;
 			DELETE FROM Trainers;
 			DELETE FROM Plans;
@@ -247,6 +334,24 @@ public sealed class MemberDirectoryService
 		return true;
 	}
 
+	public bool IsValidUpdateMemberRequest(string fullName, string phoneNumber, out string validationMessage)
+	{
+		if (string.IsNullOrWhiteSpace(fullName))
+		{
+			validationMessage = "اسم العضو مطلوب.";
+			return false;
+		}
+
+		if (string.IsNullOrWhiteSpace(phoneNumber))
+		{
+			validationMessage = "رقم الهاتف مطلوب.";
+			return false;
+		}
+
+		validationMessage = string.Empty;
+		return true;
+	}
+
 	private void InitializeDatabase()
 	{
 		using var connection = OpenConnection();
@@ -257,6 +362,18 @@ public sealed class MemberDirectoryService
 				Id INTEGER PRIMARY KEY AUTOINCREMENT,
 				FullName TEXT NOT NULL,
 				PhoneNumber TEXT NOT NULL,
+				CreatedAt TEXT NOT NULL
+			);
+			""";
+
+		command.ExecuteNonQuery();
+
+		command.CommandText = """
+			CREATE TABLE IF NOT EXISTS MemberMeasurements (
+				Id INTEGER PRIMARY KEY AUTOINCREMENT,
+				MemberId INTEGER NOT NULL,
+				Height REAL NOT NULL,
+				Weight REAL NOT NULL,
 				CreatedAt TEXT NOT NULL
 			);
 			""";
@@ -282,17 +399,7 @@ public sealed class MemberDirectoryService
 		try
 		{
 			using var alterCommand = connection.CreateCommand();
-			alterCommand.CommandText = "ALTER TABLE Members ADD COLUMN Height REAL NULL;";
-			alterCommand.ExecuteNonQuery();
-		}
-		catch (SqliteException)
-		{
-		}
-
-		try
-		{
-			using var alterCommand = connection.CreateCommand();
-			alterCommand.CommandText = "ALTER TABLE Members ADD COLUMN Weight REAL NULL;";
+			alterCommand.CommandText = "ALTER TABLE Members ADD COLUMN DateOfBirth TEXT NULL;";
 			alterCommand.ExecuteNonQuery();
 		}
 		catch (SqliteException)
@@ -340,6 +447,17 @@ public sealed class MemberDirectoryService
 		var connection = new SqliteConnection(connectionString);
 		connection.Open();
 		return connection;
+	}
+
+	private static string CalculateAge(DateTime dateOfBirth)
+	{
+		var today = DateTime.Today;
+		var age = today.Year - dateOfBirth.Year;
+		if (dateOfBirth.Date > today.AddYears(-age))
+		{
+			age--;
+		}
+		return $"{age} سنة";
 	}
 
 	private static SubscriptionStatus CalculateSubscriptionStatus(DateTime finishedDate)

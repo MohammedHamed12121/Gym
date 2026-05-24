@@ -74,17 +74,21 @@
                                Style="{StaticResource FormInputStyle}"
                                Keyboard="Telephone" />
 
-                        <Label Text="الطول (سم) - اختياري" FontSize="13" TextColor="#647084" />
-                        <Entry x:Name="HeightEntry"
-                               Placeholder="مثال: 175"
-                               Style="{StaticResource FormInputStyle}"
-                               Keyboard="Numeric" />
-
-                        <Label Text="الوزن (كجم) - اختياري" FontSize="13" TextColor="#647084" />
-                        <Entry x:Name="WeightEntry"
-                               Placeholder="مثال: 70"
-                               Style="{StaticResource FormInputStyle}"
-                               Keyboard="Numeric" />
+                        <Label Text="تاريخ الميلاد - اختياري" FontSize="13" TextColor="#647084" />
+                        <DatePicker x:Name="BirthDatePicker"
+                                    FontSize="13"
+                                    TextColor="#000000"
+                                    BackgroundColor="#F8FAFC"
+                                    HeightRequest="46"
+                                    FlowDirection="LeftToRight">
+                            <DatePicker.Resources>
+                                <ResourceDictionary>
+                                    <Style TargetType="DatePicker">
+                                        <Setter Property="TextColor" Value="#000000" />
+                                    </Style>
+                                </ResourceDictionary>
+                            </DatePicker.Resources>
+                        </DatePicker>
 
                         <Button Text="إضافة العضو"
                                 BackgroundColor="#2563EB"

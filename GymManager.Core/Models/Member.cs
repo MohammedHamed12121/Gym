@@ -8,9 +8,7 @@ public sealed class Member
 
 	public string PhoneNumber { get; set; } = string.Empty;
 
-	public decimal? Height { get; set; }
-
-	public decimal? Weight { get; set; }
+	public DateTime? DateOfBirth { get; set; }
 
 	public DateTime CreatedAt { get; set; } = DateTime.Now;
 }

@@ -19,14 +19,17 @@ public partial class MemberDetailsPage : ContentPage
 		Path.Combine(FileSystem.AppDataDirectory, "gym-manager.db"));
 	private readonly ObservableCollection<Attendance> attendanceHistory = [];
 	private readonly ObservableCollection<SubscriptionListItem> subscriptions = [];
+	private readonly ObservableCollection<MemberMeasurementListItem> measurements = [];
 
 	private int memberId;
+	private MemberDetails? currentDetails;
 
 	public MemberDetailsPage()
 	{
 		InitializeComponent();
 		AttendanceHistoryCollection.ItemsSource = attendanceHistory;
 		SubscriptionsCollection.ItemsSource = subscriptions;
+		MeasurementsCollection.ItemsSource = measurements;
 	}
 
 	public string MemberId
@@ -46,13 +49,36 @@ public partial class MemberDetailsPage : ContentPage
 
 	private void LoadMember()
 	{
-		var details = memberDirectoryService.GetMemberDetails(memberId);
-		BindingContext = details;
-		DetailsPanel.IsVisible = details is not null;
-		NotFoundPanel.IsVisible = details is null;
-		AttendancePanel.IsVisible = details is not null;
-		SubscriptionsPanel.IsVisible = details is not null;
-		AddSubscriptionButton.IsVisible = details is not null;
+		currentDetails = memberDirectoryService.GetMemberDetails(memberId);
+		BindingContext = currentDetails;
+
+		var visible = currentDetails is not null;
+		DetailsPanel.IsVisible = visible;
+		NotFoundPanel.IsVisible = !visible;
+		AttendancePanel.IsVisible = visible;
+		SubscriptionsPanel.IsVisible = visible;
+		MeasurementsPanel.IsVisible = visible;
+		AddSubscriptionButton.IsVisible = visible;
+
+		LoadMeasurements();
+	}
+
+	private void LoadMeasurements()
+	{
+		var history = memberDirectoryService.GetMeasurementHistory(memberId);
+		var latest = history.FirstOrDefault();
+
+		CurrentHeightLabel.Text = latest?.HeightText ?? "--";
+		CurrentWeightLabel.Text = latest?.WeightText ?? "--";
+		LastMeasurementDateLabel.Text = latest is not null
+			? latest.Date.ToString("dd MMMM yyyy")
+			: "--";
+
+		measurements.Clear();
+		foreach (var m in history)
+		{
+			measurements.Add(m);
+		}
 	}
 
 	private void LoadSubscriptions()
@@ -76,6 +102,93 @@ public partial class MemberDetailsPage : ContentPage
 	private async void OnAddSubscriptionClicked(object sender, EventArgs e)
 	{
 		await Shell.Current.GoToAsync($"{nameof(SubscriptionPage)}?memberId={memberId}");
+	}
+
+	private void OnEditClicked(object sender, EventArgs e)
+	{
+		if (currentDetails is null) return;
+
+		EditNameEntry.Text = currentDetails.Name;
+		EditPhoneEntry.Text = currentDetails.Phone;
+
+		EditBirthDatePicker.MinimumDate = new DateTime(1900, 1, 1);
+		EditBirthDatePicker.MaximumDate = DateTime.Today;
+
+		if (!string.IsNullOrWhiteSpace(currentDetails.DateOfBirthText))
+		{
+			if (DateTime.TryParse(currentDetails.DateOfBirthText, out var dob))
+			{
+				EditBirthDatePicker.Date = dob;
+			}
+			else
+			{
+				EditBirthDatePicker.Date = DateTime.Today;
+			}
+		}
+		else
+		{
+			EditBirthDatePicker.Date = DateTime.Today;
+		}
+
+		EditMessageLabel.Text = string.Empty;
+		DetailsViewPanel.IsVisible = false;
+		DetailsEditPanel.IsVisible = true;
+	}
+
+	private void OnSaveEditClicked(object sender, EventArgs e)
+	{
+		var name = EditNameEntry.Text?.Trim() ?? string.Empty;
+		var phone = EditPhoneEntry.Text?.Trim() ?? string.Empty;
+
+		if (!memberDirectoryService.IsValidUpdateMemberRequest(name, phone, out var validationMessage))
+		{
+			EditMessageLabel.Text = validationMessage;
+			return;
+		}
+
+		DateTime? dateOfBirth = EditBirthDatePicker.Date != EditBirthDatePicker.MinimumDate
+			? EditBirthDatePicker.Date
+			: null;
+
+		memberDirectoryService.UpdateMember(memberId, name, phone, dateOfBirth);
+		LoadMember();
+		CancelEdit();
+	}
+
+	private void OnCancelEditClicked(object sender, EventArgs e)
+	{
+		CancelEdit();
+	}
+
+	private void CancelEdit()
+	{
+		DetailsViewPanel.IsVisible = true;
+		DetailsEditPanel.IsVisible = false;
+	}
+
+	private void OnAddMeasurementClicked(object sender, EventArgs e)
+	{
+		MeasurementMessageLabel.Text = string.Empty;
+
+		var heightText = HeightEntry.Text?.Trim() ?? string.Empty;
+		var weightText = WeightEntry.Text?.Trim() ?? string.Empty;
+
+		if (!decimal.TryParse(heightText, out var height) || height <= 0)
+		{
+			MeasurementMessageLabel.Text = "الرجاء إدخال طول صحيح.";
+			return;
+		}
+
+		if (!decimal.TryParse(weightText, out var weight) || weight <= 0)
+		{
+			MeasurementMessageLabel.Text = "الرجاء إدخال وزن صحيح.";
+			return;
+		}
+
+		memberDirectoryService.AddMeasurement(memberId, height, weight);
+		HeightEntry.Text = string.Empty;
+		WeightEntry.Text = string.Empty;
+		LoadMember();
 	}
 
 	private void InitializeFilters()

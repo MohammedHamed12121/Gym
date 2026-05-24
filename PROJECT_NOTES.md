@@ -31,7 +31,8 @@ GymManager.MauiView -> GymManager.Business -> GymManager.Core
 Holds database-shaped models and enums only. Does not reference Business or MAUI.
 
 **Models:**
-- `Models/Member.cs` — Id, FullName, PhoneNumber, Height?, Weight?, CreatedAt (no Plan/PlanId/PlanName — those moved to Subscriptions)
+- `Models/Member.cs` — Id, FullName, PhoneNumber, DateOfBirth?, CreatedAt (height/weight moved to separate MemberMeasurements table)
+- `Models/MemberMeasurement.cs` — Id, MemberId, Height, Weight, CreatedAt (track height/weight history over time)
 - `Models/PlanType.cs` — Id, Name, Status (Active/NotActive), CreatedAt
 - `Models/Plan.cs` — Id, Name, Description, Price, Period, PlanTypeId, Status (Active/NotActive), CreatedAt
 - `Models/Trainer.cs` — Id, Name, Members (csv), Experiences (csv), Courses (csv), YearsOfExperience, StartAt, Status, ActiveAt, SalaryPerMonth, SalaryPerMember, SalaryType, PlanTypeId (required int), CreatedAt
@@ -51,7 +52,7 @@ Holds database-shaped models and enums only. Does not reference Business or MAUI
 Holds application logic and SQLite data access. References `GymManager.Core`. Does not reference MAUI.
 
 **Services (all use `Microsoft.Data.Sqlite` 8.0.0 with hardcoded DB path):**
-- `Services/MemberDirectoryService.cs` — Member CRUD, search, dashboard summary, ClearAllData(), creates Subscriptions table, migration drops old Member columns (Plan, StartDate, EndDate, etc.)
+- `Services/MemberDirectoryService.cs` — Member CRUD (add + edit + update), search, dashboard summary, measurement history (add/list), ClearAllData(), creates Subscriptions + MemberMeasurements tables, migration drops old Member columns (Plan, StartDate, EndDate, etc.) + adds DateOfBirth column
 - `Services/SubscriptionService.cs` — Create subscription (with dynamic FinishedDate from Plan.Period), reactivate, search (by member name/id, plan type, trainer, plan), member subscriptions, delegates to PlanService/TrainerService/PlanTypeService for cascading lookups
 - `Services/AttendanceService.cs` — Check-in (with SubscriptionId), today/month counts, member attendance history with date filters, search by member ID
 - `Services/PlanTypeService.cs` — CRUD, status toggle, delete, GetPlanTypeById()
@@ -59,9 +60,10 @@ Holds application logic and SQLite data access. References `GymManager.Core`. Do
 - `Services/TrainerService.cs` — CRUD, salary calculation (Monthly/PerMember/MonthlyPlusPerMember), status toggle, AssignMemberToTrainer(), FormatList(), GetTrainersByPlanTypeId(), PlanTypeId migration
 
 **Business DTOs:**
-- `Models/AddMemberRequest.cs` — FullName, PhoneNumber, Height?, Weight? (no plan fields — decoupled)
+- `Models/AddMemberRequest.cs` — FullName, PhoneNumber, DateOfBirth? (height/weight removed — added via measurements separately)
 - `Models/MemberListItem.cs` — Includes Plan/Status from latest subscription (joined via MAX(Id) subquery)
-- `Models/MemberDetails.cs` — Basic info + Height/Weight text
+- `Models/MemberDetails.cs` — Name, Phone, DateOfBirthText, AgeText, CurrentHeightText, CurrentWeightText, CreatedAtText (height/weight come from latest MemberMeasurement)
+- `Models/MemberMeasurementListItem.cs` — HeightText, WeightText, Date (for history list)
 - `Models/AddSubscriptionRequest.cs` — MemberId, PlanId, ActivatedAt, TrainerId?
 - `Models/SubscriptionListItem.cs` — Status (calculated dynamically), HasAttendedToday, CanCheckIn, CanReactivate
 - `Models/SubscriptionDetails.cs`
@@ -80,9 +82,9 @@ Holds only the app UI and page event handling. References `GymManager.Business`.
 **Pages:**
 - `App.xaml.cs`
 - `AppShell.xaml` — 7 flyout items: الرئيسية, الاشتراكات, سجل الحضور, أنواع الخطط, الخطط, المدربين, الإعدادات
-- `MainPage.xaml` + `.cs` — Dashboard (4 summary cards), add member form, member list (no check-in button)
+- `MainPage.xaml` + `.cs` — Dashboard (4 summary cards), add member form (name, phone, birth date — no height/weight), member list (no check-in button)
 - `SubscriptionPage.xaml` + `.cs` — Add subscription form (member ID entry with auto-resolve, plan type→period→plan cascade, trainer picker, date), subscription list with search/filters/reactivate
-- `MemberDetailsPage.xaml` + `.cs` — Member info + subscription history (each with check-in button) + attendance history with date filters
+- `MemberDetailsPage.xaml` + `.cs` — Member info with edit/view toggle (name, phone, date of birth, age, height, weight, created date) + measurements section (current values, add measurement form, history list) + subscription history (each with check-in button) + attendance history with date filters
 - `AttendancePage.xaml` + `.cs` — Today's attendance list, today/month counts, search by member ID
 - `PlanTypePage.xaml` + `.cs` — Add/search/toggle/delete plan types
 - `PlanPage.xaml` + `.cs` — Add/edit/duplicate/search/period filter/toggle/delete plans
@@ -163,20 +165,23 @@ Holds only the app UI and page event handling. References `GymManager.Business`.
 - **Trainer ↔ PlanType** — trainer attached to category, not specific plan.
 - **Comma-separated lists** — trainer members/experiences/courses stored as text for simplicity.
 - **Inline service instantiation** — no DI; each page creates its own service instances.
+- **Height/Weight as history** — separate `MemberMeasurements` table stores each measurement as a row with timestamp. Latest measurement determines current values. Supports tracking changes over time.
+- **Edit mode** — MemberDetailsPage toggles between view/edit for basic info. Edit button switches to editable entries; save/cancel switches back.
 
 ## Current Limitations
 
-- No edit/delete member workflow (members can't be modified or removed).
-- No edit subscription workflow.
+- No delete member workflow.
+- No edit/delete subscription workflow.
 - No reports (revenue, attendance trends, etc.).
 - No export/backup functionality.
 - No pagination — member list limited to 30, subscription list to 50.
 - No localization/resx — all Arabic strings hardcoded.
+- Height/Weight measurement form accepts any decimal — no validation for reasonable ranges.
 
 ## Recommended Next Steps
 
 Potential areas to work on:
-1. Member edit/delete functionality.
+1. Delete member functionality (with cascade to subscriptions/attendance/measurements).
 2. Subscription edit functionality.
 3. Reports page (revenue by period, attendance trends, trainer performance).
 4. Data export (Excel/CSV).

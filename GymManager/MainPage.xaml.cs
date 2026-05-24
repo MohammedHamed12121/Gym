@@ -14,6 +14,10 @@ public partial class MainPage : ContentPage
 	{
 		InitializeComponent();
 
+		BirthDatePicker.MinimumDate = new DateTime(1900, 1, 1);
+		BirthDatePicker.MaximumDate = DateTime.Today;
+		BirthDatePicker.Date = DateTime.Today;
+
 		MembersCollection.ItemsSource = filteredMembers;
 		RefreshMembers();
 	}
@@ -29,14 +33,14 @@ public partial class MainPage : ContentPage
 		FormMessageLabel.Text = string.Empty;
 		FormMessageLabel.TextColor = Color.FromArgb("#C2410C");
 
-		decimal? height = decimal.TryParse(HeightEntry.Text?.Trim(), out var h) ? h : null;
-		decimal? weight = decimal.TryParse(WeightEntry.Text?.Trim(), out var w) ? w : null;
+		DateTime? dateOfBirth = BirthDatePicker.Date != BirthDatePicker.MinimumDate
+			? BirthDatePicker.Date
+			: null;
 
 		var request = new AddMemberRequest(
 			FullName: NameEntry.Text?.Trim() ?? string.Empty,
 			PhoneNumber: PhoneEntry.Text?.Trim() ?? string.Empty,
-			Height: height,
-			Weight: weight);
+			DateOfBirth: dateOfBirth);
 
 		if (!memberDirectoryService.IsValidAddMemberRequest(request, out var validationMessage))
 		{
@@ -94,7 +98,6 @@ public partial class MainPage : ContentPage
 	{
 		NameEntry.Text = string.Empty;
 		PhoneEntry.Text = string.Empty;
-		HeightEntry.Text = string.Empty;
-		WeightEntry.Text = string.Empty;
+		BirthDatePicker.Date = DateTime.Today;
 	}
 }

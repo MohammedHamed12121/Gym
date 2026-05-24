@@ -6,7 +6,7 @@
              BackgroundColor="#F6F7F9">
 
     <ScrollView>
-        <Grid Padding="24" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="18">
+        <Grid Padding="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="18">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="بيانات العضو"
@@ -26,53 +26,228 @@
                     StrokeShape="RoundRectangle 8"
                     Padding="22">
                 <VerticalStackLayout Spacing="18">
-                    <Grid ColumnDefinitions="*,*"
-                          RowDefinitions="Auto,Auto,Auto"
-                          ColumnSpacing="16"
-                          RowSpacing="16">
-                        <VerticalStackLayout Spacing="6">
-                            <Label Text="اسم العضو" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding Name}" FontSize="20" FontAttributes="Bold" TextColor="#18202B" />
-                        </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="DetailsViewPanel" Spacing="18">
+                        <Grid ColumnDefinitions="*,*"
+                              RowDefinitions="Auto,Auto,Auto,Auto"
+                              ColumnSpacing="16" RowSpacing="14">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="اسم العضو" FontSize="13" TextColor="#647084" />
+                                <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" TextColor="#18202B" />
+                            </VerticalStackLayout>
 
-                        <VerticalStackLayout Grid.Column="1" Spacing="6">
-                            <Label Text="رقم الهاتف" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding Phone}" FontSize="18" TextColor="#18202B" />
-                        </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                <Label Text="رقم الهاتف" FontSize="13" TextColor="#647084" />
+                                <Label Text="{Binding Phone}" FontSize="18" TextColor="#18202B" />
+                            </VerticalStackLayout>
 
-                        <VerticalStackLayout Grid.Row="1" Spacing="6">
-                            <Label Text="الطول" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding HeightText}" FontSize="18" TextColor="#18202B" />
-                        </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Spacing="6">
+                                <Label Text="تاريخ الميلاد" FontSize="13" TextColor="#647084" />
+                                <Label Text="{Binding DateOfBirthText}" FontSize="16" TextColor="#18202B" />
+                            </VerticalStackLayout>
 
-                        <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="6">
-                            <Label Text="الوزن" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding WeightText}" FontSize="18" TextColor="#18202B" />
-                        </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="6">
+                                <Label Text="العمر" FontSize="13" TextColor="#647084" />
+                                <Label Text="{Binding AgeText}" FontSize="16" TextColor="#18202B" />
+                            </VerticalStackLayout>
 
-                        <VerticalStackLayout Grid.Row="2" Spacing="6">
-                            <Label Text="معلومات النظام" FontSize="13" TextColor="#647084" />
-                            <Label Text="{Binding CreatedAtText}" FontSize="16" TextColor="#18202B" />
+                            <VerticalStackLayout Grid.Row="2" Spacing="6">
+                                <Label Text="الطول" FontSize="13" TextColor="#647084" />
+                                <Label Text="{Binding CurrentHeightText}" FontSize="16" TextColor="#18202B" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="6">
+                                <Label Text="الوزن" FontSize="13" TextColor="#647084" />
+                                <Label Text="{Binding CurrentWeightText}" FontSize="16" TextColor="#18202B" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Row="3" Spacing="6">
+                                <Label Text="معلومات النظام" FontSize="13" TextColor="#647084" />
+                                <Label Text="{Binding CreatedAtText}" FontSize="14" TextColor="#647084" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <HorizontalStackLayout Spacing="12">
+                            <Button x:Name="EditButton"
+                                    Text="تعديل البيانات"
+                                    BackgroundColor="#2563EB"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="6"
+                                    Clicked="OnEditClicked" />
+                            <Button x:Name="AddSubscriptionButton"
+                                    Text="إضافة اشتراك"
+                                    BackgroundColor="#2563EB"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="6"
+                                    Clicked="OnAddSubscriptionClicked" />
+                            <Button Text="رجوع"
+                                    BackgroundColor="#6B7280"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="6"
+                                    Clicked="OnBackClicked" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="DetailsEditPanel" IsVisible="False" Spacing="14">
+                        <Label Text="تعديل بيانات العضو"
+                               FontSize="16"
+                               FontAttributes="Bold"
+                               TextColor="#18202B" />
+                        <Label Text="الاسم" FontSize="13" TextColor="#647084" />
+                        <Entry x:Name="EditNameEntry"
+                               TextColor="#000000"
+                               PlaceholderColor="#7B8794"
+                               BackgroundColor="#F8FAFC"
+                               HeightRequest="46" />
+                        <Label Text="رقم الهاتف" FontSize="13" TextColor="#647084" />
+                        <Entry x:Name="EditPhoneEntry"
+                               TextColor="#000000"
+                               PlaceholderColor="#7B8794"
+                               BackgroundColor="#F8FAFC"
+                               HeightRequest="46" />
+                        <Label Text="تاريخ الميلاد" FontSize="13" TextColor="#647084" />
+                        <DatePicker x:Name="EditBirthDatePicker"
+                                    FontSize="13"
+                                    TextColor="#000000"
+                                    BackgroundColor="#F8FAFC"
+                                    HeightRequest="46"
+                                    FlowDirection="LeftToRight">
+                            <DatePicker.Resources>
+                                <ResourceDictionary>
+                                    <Style TargetType="DatePicker">
+                                        <Setter Property="TextColor" Value="#000000" />
+                                    </Style>
+                                </ResourceDictionary>
+                            </DatePicker.Resources>
+                        </DatePicker>
+                        <Label x:Name="EditMessageLabel" FontSize="13" TextColor="#C2410C" />
+                        <HorizontalStackLayout Spacing="12">
+                            <Button Text="حفظ"
+                                    BackgroundColor="#22A06B"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="6"
+                                    Clicked="OnSaveEditClicked" />
+                            <Button Text="إلغاء"
+                                    BackgroundColor="#6B7280"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="6"
+                                    Clicked="OnCancelEditClicked" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border x:Name="MeasurementsPanel"
+                    Grid.Row="2"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#DDE3EA"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="22">
+                <VerticalStackLayout Spacing="14">
+                    <Label Text="القياسات"
+                           FontSize="18"
+                           FontAttributes="Bold"
+                           TextColor="#18202B" />
+
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="الطول الحالي" FontSize="13" TextColor="#647084" />
+                            <Label x:Name="CurrentHeightLabel" Text="--" FontSize="20" FontAttributes="Bold" TextColor="#18202B" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="الوزن الحالي" FontSize="13" TextColor="#647084" />
+                            <Label x:Name="CurrentWeightLabel" Text="--" FontSize="20" FontAttributes="Bold" TextColor="#18202B" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Spacing="4">
+                            <Label Text="آخر قياس" FontSize="13" TextColor="#647084" />
+                            <Label x:Name="LastMeasurementDateLabel" Text="--" FontSize="14" TextColor="#647084" />
                         </VerticalStackLayout>
                     </Grid>
 
-                    <Button x:Name="AddSubscriptionButton"
-                            Text="إضافة اشتراك"
-                            BackgroundColor="#2563EB"
-                            TextColor="#FFFFFF"
-                            CornerRadius="6"
-                            Clicked="OnAddSubscriptionClicked" />
+                    <Border Stroke="#E6EBF1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="14"
+                            BackgroundColor="#F8FAFC">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="إضافة قياس جديد"
+                                   FontSize="14"
+                                   FontAttributes="Bold"
+                                   TextColor="#18202B" />
+                            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="الطول (سم)" FontSize="12" TextColor="#647084" />
+                                    <Entry x:Name="HeightEntry"
+                                           Placeholder="مثال: 175"
+                                           Keyboard="Numeric"
+                                           TextColor="#000000"
+                                           PlaceholderColor="#7B8794"
+                                           BackgroundColor="#FFFFFF"
+                                           HeightRequest="40" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Label Text="الوزن (كجم)" FontSize="12" TextColor="#647084" />
+                                    <Entry x:Name="WeightEntry"
+                                           Placeholder="مثال: 70"
+                                           Keyboard="Numeric"
+                                           TextColor="#000000"
+                                           PlaceholderColor="#7B8794"
+                                           BackgroundColor="#FFFFFF"
+                                           HeightRequest="40" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="2"
+                                        Text="إضافة"
+                                        VerticalOptions="End"
+                                        BackgroundColor="#2563EB"
+                                        TextColor="#FFFFFF"
+                                        CornerRadius="6"
+                                        HeightRequest="40"
+                                        Clicked="OnAddMeasurementClicked" />
+                            </Grid>
+                            <Label x:Name="MeasurementMessageLabel" FontSize="12" TextColor="#C2410C" />
+                        </VerticalStackLayout>
+                    </Border>
 
-                    <Button Text="رجوع"
-                            BackgroundColor="#2563EB"
-                            TextColor="#FFFFFF"
-                            CornerRadius="6"
-                            Clicked="OnBackClicked" />
+                    <CollectionView x:Name="MeasurementsCollection"
+                                    SelectionMode="None"
+                                    HeightRequest="160">
+                        <CollectionView.EmptyView>
+                            <Grid Padding="16">
+                                <Label Text="لا توجد قياسات سابقة."
+                                       HorizontalOptions="Center"
+                                       TextColor="#647084" FontSize="13" />
+                            </Grid>
+                        </CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Stroke="#E6EBF1"
+                                        StrokeShape="RoundRectangle 6"
+                                        Padding="10"
+                                        Margin="0,0,0,6"
+                                        BackgroundColor="#F8FAFC">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                        <Label Text="{Binding Date, StringFormat='{0:dd MMMM yyyy}'}"
+                                               FontSize="12" TextColor="#647084"
+                                               VerticalOptions="Center" />
+                                        <HorizontalStackLayout Grid.Column="1" Spacing="16" VerticalOptions="Center">
+                                            <Label FontSize="13" TextColor="#18202B">
+                                                <Label.FormattedText>
+                                                    <FormattedString>
+                                                        <Span Text="{Binding HeightText}" FontAttributes="Bold" />
+                                                        <Span Text=" - " />
+                                                        <Span Text="{Binding WeightText}" FontAttributes="Bold" />
+                                                    </FormattedString>
+                                                </Label.FormattedText>
+                                            </Label>
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
                 </VerticalStackLayout>
             </Border>
 
             <Border x:Name="SubscriptionsPanel"
-                    Grid.Row="2"
+                    Grid.Row="3"
                     BackgroundColor="#FFFFFF"
                     Stroke="#DDE3EA"
                     StrokeShape="RoundRectangle 8"
@@ -175,7 +350,7 @@
             </Border>
 
             <Border x:Name="AttendancePanel"
-                    Grid.Row="3"
+                    Grid.Row="4"
                     BackgroundColor="#FFFFFF"
                     Stroke="#DDE3EA"
                     StrokeShape="RoundRectangle 8"
