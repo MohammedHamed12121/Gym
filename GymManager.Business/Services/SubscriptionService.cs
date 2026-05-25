@@ -69,6 +69,16 @@ public sealed class SubscriptionService
 
 		var subscriptionId = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
 
+		var financeService = new FinanceService(DatabasePath);
+		financeService.AddTransaction(new AddFinanceTransactionRequest(
+			Type: TransactionType.Income,
+			Amount: price,
+			Category: "اشتراك",
+			ReferenceId: subscriptionId,
+			ReferenceType: "Subscription",
+			Description: $"اشتراك {plan.Name} للعضو {request.MemberId}",
+			TransactionDate: activatedAt));
+
 		if (request.TrainerId.HasValue)
 		{
 			var memberService = new MemberDirectoryService(DatabasePath);
@@ -288,7 +298,19 @@ public sealed class SubscriptionService
 		command.Parameters.AddWithValue("$finishedDate", ToDatabaseDate(finishedDate));
 		command.Parameters.AddWithValue("$status", (int)SubscriptionStatus.Active);
 
-		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+		var newSubscriptionId = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+
+		var financeService = new FinanceService(DatabasePath);
+		financeService.AddTransaction(new AddFinanceTransactionRequest(
+			Type: TransactionType.Income,
+			Amount: plan.Price,
+			Category: "اشتراك",
+			ReferenceId: newSubscriptionId,
+			ReferenceType: "Subscription",
+			Description: $"تجديد اشتراك {plan.Name} للعضو {existing.MemberId}",
+			TransactionDate: activatedAt));
+
+		return newSubscriptionId;
 	}
 
 	public IReadOnlyList<PlanListItem> GetAllPlans()

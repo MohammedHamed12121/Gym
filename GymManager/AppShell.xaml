@@ -72,6 +72,14 @@
             Route="TrainersPage" />
     </FlyoutItem>
 
+    <FlyoutItem Title="المالية"
+                Route="Finance"
+                FlyoutDisplayOptions="AsSingleItem">
+        <ShellContent
+            ContentTemplate="{DataTemplate local:FinancePage}"
+            Route="FinancePage" />
+    </FlyoutItem>
+
     <FlyoutItem Title="الإعدادات"
                 Route="Settings"
                 FlyoutDisplayOptions="AsSingleItem">

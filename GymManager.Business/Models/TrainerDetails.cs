@@ -10,6 +10,7 @@ public sealed record TrainerDetails(
 	string Status,
 	string StatusColorHex,
 	string SalaryTypeText,
+	decimal SalaryTotal,
 	string SalaryTotalText,
 	string SalaryPerMonthText,
 	string SalaryPerMemberText,
@@ -18,4 +19,9 @@ public sealed record TrainerDetails(
 	string Experiences,
 	string Courses,
 	string PlanTypeName,
-	bool CanActivate);
+	string PaymentDayText,
+	bool IsPaidThisMonth,
+	string PaymentStatusText,
+	string PaymentStatusColor,
+	bool CanActivate,
+	bool CanPaySalary);

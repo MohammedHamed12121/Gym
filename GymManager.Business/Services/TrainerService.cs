@@ -36,9 +36,13 @@ public sealed class TrainerService
 		using var connection = OpenConnection();
 		using var command = connection.CreateCommand();
 
+		var paymentDay = request.PaymentDay > 0 && request.PaymentDay <= 31
+			? request.PaymentDay
+			: DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month);
+
 		command.CommandText = """
-			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, SalaryType, SalaryPerMonth, SalaryPerMember, Experiences, Courses, PlanTypeId, CreatedAt)
-			VALUES ($name, $yearsOfExperience, $startAt, $status, $salaryType, $salaryPerMonth, $salaryPerMember, $experiences, $courses, $planTypeId, $createdAt);
+			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, SalaryType, SalaryPerMonth, SalaryPerMember, Experiences, Courses, PlanTypeId, PaymentDay, CreatedAt)
+			VALUES ($name, $yearsOfExperience, $startAt, $status, $salaryType, $salaryPerMonth, $salaryPerMember, $experiences, $courses, $planTypeId, $paymentDay, $createdAt);
 			SELECT last_insert_rowid();
 			""";
 
@@ -52,6 +56,7 @@ public sealed class TrainerService
 		command.Parameters.AddWithValue("$experiences", request.Experiences ?? string.Empty);
 		command.Parameters.AddWithValue("$courses", request.Courses ?? string.Empty);
 		command.Parameters.AddWithValue("$planTypeId", request.PlanTypeId);
+		command.Parameters.AddWithValue("$paymentDay", paymentDay);
 		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
 
 		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
@@ -83,7 +88,7 @@ public sealed class TrainerService
 
 		command.CommandText = """
 			SELECT t.Id, t.Name, t.YearsOfExperience, t.Status, t.SalaryType, t.SalaryPerMonth, t.SalaryPerMember, t.Members, t.Experiences, t.Courses, t.PlanTypeId,
-				   COALESCE(pt.Name, '') AS PlanTypeName
+				   COALESCE(pt.Name, '') AS PlanTypeName, t.PaymentDay
 			FROM Trainers t
 			LEFT JOIN PlanTypes pt ON pt.Id = t.PlanTypeId
 			ORDER BY t.Id DESC;
@@ -91,6 +96,11 @@ public sealed class TrainerService
 
 		using var reader = command.ExecuteReader();
 		var items = new List<TrainerListItem>();
+
+		var financeService = new FinanceService(DatabasePath);
+		var monthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+		var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+		var paidTrainerIds = financeService.GetPaidTrainerIds(monthStart, monthEnd);
 
 		while (reader.Read())
 		{
@@ -103,7 +113,10 @@ public sealed class TrainerService
 			var salaryTotal = CalculateSalaryTotal(salaryType, salaryPerMonth, salaryPerMember, memberCount);
 			var planTypeId = reader.GetInt32(10);
 
+			var paymentDay = reader.IsDBNull(12) ? DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month) : reader.GetInt32(12);
+
 			var id = reader.GetInt32(0);
+			var isPaidThisMonth = paidTrainerIds.Contains(id);
 			items.Add(new TrainerListItem
 			{
 				Id = id,
@@ -117,7 +130,11 @@ public sealed class TrainerService
 				StatusColorHex = GetStatusColorHex(status),
 				IsActive = status == TrainerStatus.Active,
 				PlanTypeId = planTypeId,
-				PlanTypeName = reader.GetString(11)
+				PlanTypeName = reader.GetString(11),
+				PaymentDayText = $"يوم {paymentDay} من الشهر",
+				IsPaidThisMonth = isPaidThisMonth,
+				PaymentStatusText = isPaidThisMonth ? "تم الصرف" : "لم يصرف",
+				PaymentStatusColor = isPaidThisMonth ? "#22A06B" : "#C2410C"
 			});
 		}
 
@@ -130,7 +147,7 @@ public sealed class TrainerService
 		using var command = connection.CreateCommand();
 
 		command.CommandText = """
-			SELECT Id, Name, YearsOfExperience, StartAt, Status, ActiveAt, SalaryType, SalaryPerMonth, SalaryPerMember, Members, Experiences, Courses, PlanTypeId, CreatedAt
+			SELECT Id, Name, YearsOfExperience, StartAt, Status, ActiveAt, SalaryType, SalaryPerMonth, SalaryPerMember, Members, Experiences, Courses, PlanTypeId, PaymentDay, CreatedAt
 			FROM Trainers
 			WHERE Id = $id;
 			""";
@@ -158,7 +175,8 @@ public sealed class TrainerService
 			Experiences = reader.IsDBNull(10) ? string.Empty : reader.GetString(10),
 			Courses = reader.IsDBNull(11) ? string.Empty : reader.GetString(11),
 			PlanTypeId = reader.GetInt32(12),
-			CreatedAt = FromDatabaseDate(reader.GetString(13))
+			PaymentDay = reader.IsDBNull(13) ? DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month) : reader.GetInt32(13),
+			CreatedAt = FromDatabaseDate(reader.GetString(14))
 		};
 	}
 
@@ -176,6 +194,12 @@ public sealed class TrainerService
 		var planType = new PlanTypeService(DatabasePath).GetPlanTypeById(trainer.PlanTypeId);
 		var planTypeName = planType?.Name ?? string.Empty;
 
+		var financeService = new FinanceService(DatabasePath);
+		var monthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+		var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+		var paidIds = financeService.GetPaidTrainerIds(monthStart, monthEnd);
+		var isPaidThisMonth = paidIds.Contains(trainerId);
+
 		return new TrainerDetails(
 			Id: trainer.Id,
 			IdText: $"رقم المدرب: {trainer.Id}",
@@ -186,6 +210,7 @@ public sealed class TrainerService
 			Status: GetStatusName(trainer.Status),
 			StatusColorHex: GetStatusColorHex(trainer.Status),
 			SalaryTypeText: GetSalaryTypeName(trainer.SalaryType),
+			SalaryTotal: salaryTotal,
 			SalaryTotalText: $"{salaryTotal:F2} ج.م",
 			SalaryPerMonthText: trainer.SalaryPerMonth > 0 ? $"{trainer.SalaryPerMonth:F2} ج.م / شهرياً" : string.Empty,
 			SalaryPerMemberText: trainer.SalaryPerMember > 0 ? $"{trainer.SalaryPerMember:F2} ج.م / لكل عضو" : string.Empty,
@@ -194,7 +219,12 @@ public sealed class TrainerService
 			Experiences: FormatList(trainer.Experiences),
 			Courses: FormatList(trainer.Courses),
 			PlanTypeName: planTypeName,
-			CanActivate: trainer.Status == TrainerStatus.NotActive);
+			PaymentDayText: $"يوم {trainer.PaymentDay} من الشهر",
+			IsPaidThisMonth: isPaidThisMonth,
+			PaymentStatusText: isPaidThisMonth ? "تم الصرف" : "لم يصرف",
+			PaymentStatusColor: isPaidThisMonth ? "#22A06B" : "#C2410C",
+			CanActivate: trainer.Status == TrainerStatus.NotActive,
+			CanPaySalary: trainer.Status == TrainerStatus.Active && !isPaidThisMonth);
 	}
 
 	public void AssignMemberToTrainer(int trainerId, string memberName)
@@ -299,6 +329,7 @@ public sealed class TrainerService
 				Experiences TEXT NOT NULL DEFAULT '',
 				Courses TEXT NOT NULL DEFAULT '',
 				PlanTypeId INTEGER NOT NULL,
+				PaymentDay INTEGER NOT NULL DEFAULT 31,
 				CreatedAt TEXT NOT NULL
 			);
 			""";
@@ -309,6 +340,16 @@ public sealed class TrainerService
 		{
 			using var alterCommand = connection.CreateCommand();
 			alterCommand.CommandText = "ALTER TABLE Trainers ADD COLUMN PlanTypeId INTEGER NOT NULL DEFAULT 0;";
+			alterCommand.ExecuteNonQuery();
+		}
+		catch (SqliteException)
+		{
+		}
+
+		try
+		{
+			using var alterCommand = connection.CreateCommand();
+			alterCommand.CommandText = "ALTER TABLE Trainers ADD COLUMN PaymentDay INTEGER NOT NULL DEFAULT 31;";
 			alterCommand.ExecuteNonQuery();
 		}
 		catch (SqliteException)

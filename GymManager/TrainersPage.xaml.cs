@@ -19,6 +19,7 @@ public partial class TrainersPage : ContentPage
 		InitializeComponent();
 		TrainersCollection.ItemsSource = trainerItems;
 		LoadSalaryTypes();
+		LoadPaymentDays();
 		StartDatePicker.Date = DateTime.Today;
 	}
 
@@ -55,6 +56,22 @@ public partial class TrainersPage : ContentPage
 
 		SalaryPerMonthSection.IsVisible = salaryType is SalaryType.Monthly or SalaryType.MonthlyPlusPerMember;
 		SalaryPerMemberSection.IsVisible = salaryType is SalaryType.PerMember or SalaryType.MonthlyPlusPerMember;
+	}
+
+	private void LoadPaymentDays()
+	{
+		var days = new List<PaymentDayItem>
+		{
+			new(0, "آخر يوم بالشهر")
+		};
+		for (var d = 1; d <= 31; d++)
+		{
+			days.Add(new PaymentDayItem(d, $"يوم {d}"));
+		}
+
+		PaymentDayPicker.ItemsSource = days;
+		PaymentDayPicker.ItemDisplayBinding = new Microsoft.Maui.Controls.Binding("Name");
+		PaymentDayPicker.SelectedIndex = 0;
 	}
 
 	private void LoadPlans()
@@ -122,6 +139,10 @@ public partial class TrainersPage : ContentPage
 
 		var planTypeId = (PlanTypePicker.SelectedItem as PlanTypeItem)!.Id;
 
+		var paymentDay = PaymentDayPicker.SelectedIndex >= 0
+			? (PaymentDayPicker.SelectedItem as PaymentDayItem)!.Id
+			: 0;
+
 		var request = new AddTrainerRequest(
 			Name: NameEntry.Text?.Trim() ?? string.Empty,
 			YearsOfExperience: years,
@@ -131,7 +152,8 @@ public partial class TrainersPage : ContentPage
 			SalaryPerMember: salaryPerMember,
 			Experiences: string.IsNullOrWhiteSpace(experiences) ? null : experiences,
 			Courses: string.IsNullOrWhiteSpace(courses) ? null : courses,
-			PlanTypeId: planTypeId);
+			PlanTypeId: planTypeId,
+			PaymentDay: paymentDay);
 
 		if (!trainerService.IsValidAddTrainerRequest(request, out var validationMessage))
 		{
@@ -193,6 +215,10 @@ public partial class TrainersPage : ContentPage
 		SalaryPerMonthEntry.Text = string.Empty;
 		SalaryPerMemberEntry.Text = string.Empty;
 		SalaryTypePicker.SelectedIndex = 0;
+		if (PaymentDayPicker.Items.Count > 0)
+		{
+			PaymentDayPicker.SelectedIndex = 0;
+		}
 		if (PlanTypePicker.Items.Count > 0)
 		{
 			PlanTypePicker.SelectedIndex = 0;
@@ -211,4 +237,6 @@ public partial class TrainersPage : ContentPage
 	private sealed record SalaryTypeItem(int Id, string Name);
 
 	private sealed record PlanTypeItem(int Id, string Name);
+
+	private sealed record PaymentDayItem(int Id, string Name);
 }

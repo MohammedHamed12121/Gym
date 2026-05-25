@@ -11,4 +11,5 @@ public sealed record AddTrainerRequest(
 	decimal SalaryPerMember,
 	string? Experiences,
 	string? Courses,
-	int PlanTypeId);
+	int PlanTypeId,
+	int PaymentDay = 0);

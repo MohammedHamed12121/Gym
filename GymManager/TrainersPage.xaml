@@ -97,6 +97,11 @@
                                 Title="نوع الخطة"
                                 Style="{StaticResource FormPickerStyle}" />
 
+                        <Label Text="تاريخ استحقاق الراتب" FontSize="13" TextColor="#647084" Margin="0,6,0,0" />
+                        <Picker x:Name="PaymentDayPicker"
+                                Title="اختر اليوم"
+                                Style="{StaticResource FormPickerStyle}" />
+
                         <DatePicker x:Name="StartDatePicker"
                                      Format="dd MMMM yyyy"
                                      Style="{StaticResource FormDatePickerStyle}" />
@@ -175,9 +180,12 @@
                                             <Label Text="{Binding YearsOfExperienceText}"
                                                    FontSize="13"
                                                    TextColor="#647084" />
-                                            <Label Text="{Binding PlanTypeName, StringFormat='نوع الخطة: {0}'}"
+                                             <Label Text="{Binding PlanTypeName, StringFormat='نوع الخطة: {0}'}"
                                                    FontSize="12"
                                                    TextColor="#2563EB" />
+                                             <Label Text="{Binding PaymentDayText}"
+                                                   FontSize="12"
+                                                   TextColor="#647084" />
                                         </VerticalStackLayout>
 
                                         <VerticalStackLayout Grid.Column="1" Spacing="4">

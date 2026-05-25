@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="GymManager.MauiView.FinancePage"
+             FlowDirection="RightToLeft"
+             BackgroundColor="#F6F7F9">
+
+    <ContentPage.Resources>
+        <Style x:Key="FormInputStyle" TargetType="Entry">
+            <Setter Property="TextColor" Value="#000000" />
+            <Setter Property="PlaceholderColor" Value="#7B8794" />
+            <Setter Property="BackgroundColor" Value="#F8FAFC" />
+            <Setter Property="HeightRequest" Value="46" />
+            <Setter Property="HorizontalTextAlignment" Value="Start" />
+        </Style>
+
+        <Style x:Key="FormPickerStyle" TargetType="Picker">
+            <Setter Property="TextColor" Value="#000000" />
+            <Setter Property="TitleColor" Value="#7B8794" />
+            <Setter Property="BackgroundColor" Value="#F8FAFC" />
+            <Setter Property="HeightRequest" Value="65" />
+            <Setter Property="HorizontalTextAlignment" Value="Start" />
+        </Style>
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <Grid Padding="24" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="18">
+            <!-- Period Filter -->
+            <Border BackgroundColor="#FFFFFF"
+                    Stroke="#DDE3EA"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="18">
+                <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="8">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="من تاريخ" FontSize="13" TextColor="#647084" />
+                        <DatePicker x:Name="FromDatePicker"
+                                    Format="dd MMMM yyyy"
+                                    TextColor="#000000"
+                                    BackgroundColor="#F8FAFC"
+                                    HeightRequest="46"
+                                    FlowDirection="LeftToRight">
+                            <DatePicker.Resources>
+                                <ResourceDictionary>
+                                    <Style TargetType="DatePicker">
+                                        <Setter Property="TextColor" Value="#000000" />
+                                    </Style>
+                                </ResourceDictionary>
+                            </DatePicker.Resources>
+                        </DatePicker>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="إلى تاريخ" FontSize="13" TextColor="#647084" />
+                        <DatePicker x:Name="ToDatePicker"
+                                    Format="dd MMMM yyyy"
+                                    TextColor="#000000"
+                                    BackgroundColor="#F8FAFC"
+                                    HeightRequest="46"
+                                    FlowDirection="LeftToRight">
+                            <DatePicker.Resources>
+                                <ResourceDictionary>
+                                    <Style TargetType="DatePicker">
+                                        <Setter Property="TextColor" Value="#000000" />
+                                    </Style>
+                                </ResourceDictionary>
+                            </DatePicker.Resources>
+                        </DatePicker>
+                    </VerticalStackLayout>
+
+                    <Button Grid.Column="2"
+                            Text="تصفية"
+                            BackgroundColor="#2563EB"
+                            TextColor="#FFFFFF"
+                            CornerRadius="6"
+                            VerticalOptions="End"
+                            Clicked="OnFilterClicked" />
+                </Grid>
+            </Border>
+
+            <!-- Summary Cards -->
+            <Grid Grid.Row="1"
+                  ColumnDefinitions="*,*,*"
+                  ColumnSpacing="12">
+                <Border BackgroundColor="#FFFFFF" Stroke="#DDE3EA" StrokeShape="RoundRectangle 8" Padding="16">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="إجمالي الوارد" FontSize="13" TextColor="#647084" />
+                        <Label x:Name="TotalIncomeLabel" Text="0 ج.م" FontSize="22" FontAttributes="Bold" TextColor="#22A06B" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#DDE3EA" StrokeShape="RoundRectangle 8" Padding="16">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="إجمالي الصادر" FontSize="13" TextColor="#647084" />
+                        <Label x:Name="TotalOutgoingLabel" Text="0 ج.م" FontSize="22" FontAttributes="Bold" TextColor="#C2410C" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Grid.Column="2" BackgroundColor="#FFFFFF" Stroke="#DDE3EA" StrokeShape="RoundRectangle 8" Padding="16">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="صافي الربح" FontSize="13" TextColor="#647084" />
+                        <Label x:Name="NetProfitLabel" Text="0 ج.م" FontSize="22" FontAttributes="Bold" TextColor="#2563EB" />
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+
+            <!-- Transactions List -->
+            <Border Grid.Row="2"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#DDE3EA"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="18">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="سجل المعاملات"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="#18202B" />
+                    </VerticalStackLayout>
+
+                    <Picker Grid.Row="1"
+                            x:Name="FilterTypePicker"
+                            Title="نوع المعاملة"
+                            Style="{StaticResource FormPickerStyle}" />
+
+                    <CollectionView Grid.Row="2"
+                                    x:Name="TransactionsCollection"
+                                    SelectionMode="None">
+                        <CollectionView.EmptyView>
+                            <Grid Padding="24">
+                                <Label Text="لا توجد معاملات مالية."
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center"
+                                       TextColor="#647084" />
+                            </Grid>
+                        </CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Stroke="#E6EBF1"
+                                        StrokeShape="RoundRectangle 8"
+                                        Padding="14"
+                                        Margin="0,0,0,10"
+                                        BackgroundColor="#FFFFFF">
+                                    <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding Category}"
+                                                       FontSize="14"
+                                                       FontAttributes="Bold"
+                                                       TextColor="#18202B" />
+                                                <Label Text="{Binding Description}"
+                                                       FontSize="12"
+                                                       TextColor="#647084"
+                                                       LineBreakMode="TailTruncation" />
+                                            </VerticalStackLayout>
+
+                                            <Label Grid.Column="1"
+                                                   Text="{Binding AmountText}"
+                                                   FontSize="16"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{Binding TypeColorHex}"
+                                                   VerticalOptions="Center" />
+                                        </Grid>
+
+                                        <HorizontalStackLayout Grid.Row="1" Spacing="12">
+                                            <Label Text="{Binding DateText}"
+                                                   FontSize="12"
+                                                   TextColor="#7B8794" />
+                                            <Label Text="{Binding ReferenceText}"
+                                                   FontSize="12"
+                                                   TextColor="#2563EB" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+            </Border>
+        </Grid>
+    </ScrollView>
+</ContentPage>

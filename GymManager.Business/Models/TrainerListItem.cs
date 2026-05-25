@@ -25,4 +25,12 @@ public sealed class TrainerListItem
 	public int PlanTypeId { get; set; }
 
 	public string PlanTypeName { get; set; } = string.Empty;
+
+	public string PaymentDayText { get; set; } = string.Empty;
+
+	public bool IsPaidThisMonth { get; set; }
+
+	public string PaymentStatusText { get; set; } = string.Empty;
+
+	public string PaymentStatusColor { get; set; } = string.Empty;
 }

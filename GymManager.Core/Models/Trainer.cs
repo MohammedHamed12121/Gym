@@ -30,5 +30,7 @@ public sealed class Trainer
 
 	public int PlanTypeId { get; set; }
 
+	public int PaymentDay { get; set; } = DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month);
+
 	public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
