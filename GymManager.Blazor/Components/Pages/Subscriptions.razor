@@ -115,6 +115,7 @@
 @code {
     [Inject] private SubscriptionService SubSvc { get; set; } = default!;
     [Inject] private MemberDirectoryService MemberSvc { get; set; } = default!;
+    [Inject] private PlanTypeService PlanTypeSvc { get; set; } = default!;
 
     private string addMemberIdText = "";
     private string resolvedName = "";
@@ -137,7 +138,7 @@
 
     protected override void OnInitialized()
     {
-        ptList = SubSvc.GetAllPlanTypes().ToList();
+        ptList = PlanTypeSvc.GetActivePlanTypes().ToList();
         allPlanList = SubSvc.GetAllPlans().ToList();
         allTrainerList = SubSvc.GetAllTrainers().ToList();
         filteredPlanList = allPlanList;

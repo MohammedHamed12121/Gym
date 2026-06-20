@@ -1,9 +1,8 @@
 @page "/plan-types"
 @attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 
-<h1 class="page-title">أنواع الخطط</h1>
 
-<div class="flex-row gap-2">
+<div class="flex-row gap-2 mt-2">
     <div class="flex-1">
         <div class="card">
             <h3>إضافة نوع جديد</h3>
@@ -25,27 +24,36 @@
                         <th>الاسم</th>
                         <th>الحالة</th>
                         <th></th>
-                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var pt in filteredList)
+                    @foreach (var pt in pagedItems)
                     {
                         <tr>
                             <td>@pt.Name</td>
                             <td><span class="badge" style="background-color:@pt.StatusColorHex">@pt.Status</span></td>
-                            <td>
-                                <button class="btn btn-sm @(pt.IsActive ? "btn-secondary" : "btn-success")" @onclick="() => ToggleStatus(pt.Id)">
-                                    @(pt.IsActive ? "تعطيل" : "تفعيل")
-                                </button>
-                            </td>
-                            <td>
-                                <button class="btn btn-danger btn-sm" @onclick="() => DeletePlanType(pt.Id)">حذف</button>
+                            <td style="position:relative" @onclick="() => openDropdownId = 0">
+                                <button class="btn btn-sm btn-light btn-icon" @onclick:stopPropagation="true" @onclick="() => ToggleDropdown(pt.Id)">⋮</button>
+                                @if (openDropdownId == pt.Id)
+                                {
+                                    <div class="dropdown-menu-custom" @onclick:stopPropagation="true">
+                                        <button @onclick="() => { openDropdownId = 0; ToggleStatus(pt.Id); }">@(pt.IsActive ? "تعطيل" : "تفعيل")</button>
+                                        <button class="text-danger" @onclick="() => { openDropdownId = 0; DeletePlanType(pt.Id); }">حذف</button>
+                                    </div>
+                                }
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
+            @if (totalPages > 1)
+            {
+                <div class="pagination-bar">
+                    <button class="btn btn-sm btn-light" disabled="@(ptCurrentPage == 1)" @onclick="() => GoToPage(ptCurrentPage - 1)">السابق</button>
+                    <span class="pagination-info">@ptCurrentPage من @totalPages</span>
+                    <button class="btn btn-sm btn-light" disabled="@(ptCurrentPage == totalPages)" @onclick="() => GoToPage(ptCurrentPage + 1)">التالي</button>
+                </div>
+            }
         </div>
     </div>
 </div>
@@ -56,9 +64,24 @@
     private string newName = "";
     private string searchText = "";
     private List<PlanTypeListItem> allItems = new();
+    private int openDropdownId;
+    private const int ptPageSize = 10;
+    private int ptCurrentPage = 1;
+
     private List<PlanTypeListItem> filteredList => string.IsNullOrEmpty(searchText)
         ? allItems
         : allItems.Where(x => x.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private int totalPages => Math.Max(1, (int)Math.Ceiling((double)filteredList.Count / ptPageSize));
+
+    private List<PlanTypeListItem> pagedItems
+    {
+        get
+        {
+            if (ptCurrentPage > totalPages) ptCurrentPage = 1;
+            return filteredList.Skip((ptCurrentPage - 1) * ptPageSize).Take(ptPageSize).ToList();
+        }
+    }
 
     protected override void OnInitialized()
     {
@@ -80,6 +103,8 @@
         }
     }
 
+    private void ToggleDropdown(int id) { openDropdownId = openDropdownId == id ? 0 : id; }
+
     private void ToggleStatus(int id)
     {
         var item = allItems.FirstOrDefault(x => x.Id == id);
@@ -95,6 +120,8 @@
         PlanTypeSvc.DeletePlanType(id);
         Refresh();
     }
+
+    private void GoToPage(int page) { ptCurrentPage = page; }
 
     private void OnSearch(ChangeEventArgs e)
     {

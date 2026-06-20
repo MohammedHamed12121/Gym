@@ -79,6 +79,38 @@ public sealed class PlanTypeService
 		return items;
 	}
 
+	public IReadOnlyList<PlanTypeListItem> GetActivePlanTypes()
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			SELECT Id, Name, Status, CreatedAt
+			FROM PlanTypes
+			WHERE Status = $status
+			ORDER BY Id DESC;
+			""";
+
+		command.Parameters.AddWithValue("$status", (int)PlanTypeStatus.Active);
+
+		using var reader = command.ExecuteReader();
+		var items = new List<PlanTypeListItem>();
+
+		while (reader.Read())
+		{
+			items.Add(new PlanTypeListItem
+			{
+				Id = reader.GetInt32(0),
+				Name = reader.GetString(1),
+				Status = "نشط",
+				StatusColorHex = "#22A06B",
+				IsActive = true
+			});
+		}
+
+		return items;
+	}
+
 	public void SetPlanTypeStatus(int planTypeId, PlanTypeStatus status)
 	{
 		using var connection = OpenConnection();

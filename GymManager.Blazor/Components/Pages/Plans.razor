@@ -2,9 +2,8 @@
 @attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 @using GymManager.Business.Models
 
-<h1 class="page-title">الخطط</h1>
 
-<div class="flex-row gap-2">
+<div class="flex-row gap-2 mt-2">
     <div class="flex-1">
         <div class="card">
             <h3>@(editPlanId > 0 ? "تعديل خطة" : "إضافة خطة")</h3>
@@ -31,31 +30,45 @@
     <div class="flex-2">
         <div class="card">
             <div class="flex-row gap-1 mb-2">
-                <input class="form-control" placeholder="بحث..." @bind="planSearchText" style="flex:2" />
+                <input class="form-control" placeholder="بحث..." value="@planSearchText" @oninput="OnSearchInput" style="flex:2" />
                 <select class="form-select" @bind="planPeriodFilter" style="flex:1">
-                    <option value="0">كل المدد</option>
+                    <option value="0">الكل</option>
                     <option value="1">يومي</option><option value="2">شهري</option><option value="3">ربع سنوي</option><option value="4">سنوي</option>
                 </select>
             </div>
             <table class="table">
                 <thead><tr><th>الاسم</th><th>السعر</th><th>النوع</th><th>المدة</th><th>الحالة</th><th></th></tr></thead>
                 <tbody>
-                    @foreach (var p in filteredPlanItems)
+                    @foreach (var p in pagedPlanItems)
                     {
                         <tr>
                             <td>@p.Name</td><td>@p.PriceText</td><td>@p.PlanTypeName</td><td>@p.PeriodName</td>
                             <td><span class="badge" style="background-color:@p.StatusColorHex">@p.Status</span></td>
-                            <td>
-                                <button class="btn btn-sm btn-primary" @onclick="() => GoToPlan(p.Id)">التفاصيل</button>
-                                <button class="btn btn-sm btn-secondary" @onclick="() => EditPlan(p.Id)">تعديل</button>
-                                <button class="btn btn-sm @(p.IsActive ? "btn-secondary" : "btn-success")" @onclick="() => TogglePlanStatus(p.Id)">@(p.IsActive ? "تعطيل" : "تفعيل")</button>
-                                <button class="btn btn-sm btn-success" @onclick="() => DuplicatePlan(p.Id)">نسخ</button>
-                                <button class="btn btn-sm btn-danger" @onclick="() => DeletePlan(p.Id)">حذف</button>
+                            <td style="position:relative" @onclick="() => openDropdownId = 0">
+                                <button class="btn btn-sm btn-light btn-icon" @onclick:stopPropagation="true" @onclick="() => ToggleDropdown(p.Id)">⋮</button>
+                                @if (openDropdownId == p.Id)
+                                {
+                                    <div class="dropdown-menu-custom" @onclick:stopPropagation="true">
+                                        <button @onclick="() => { openDropdownId = 0; GoToPlan(p.Id); }">التفاصيل</button>
+                                        <button @onclick="() => { openDropdownId = 0; EditPlan(p.Id); }">تعديل</button>
+                                        <button @onclick="() => { openDropdownId = 0; TogglePlanStatus(p.Id); }">@(p.IsActive ? "تعطيل" : "تفعيل")</button>
+                                        <button @onclick="() => { openDropdownId = 0; DuplicatePlan(p.Id); }">نسخ</button>
+                                        <button class="text-danger" @onclick="() => { openDropdownId = 0; DeletePlan(p.Id); }">حذف</button>
+                                    </div>
+                                }
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
+            @if (totalPages > 1)
+            {
+                <div class="pagination-bar">
+                    <button class="btn btn-sm btn-light" disabled="@(currentPage == 1)" @onclick="() => GoToPage(currentPage - 1)">السابق</button>
+                    <span class="pagination-info">@currentPage من @totalPages</span>
+                    <button class="btn btn-sm btn-light" disabled="@(currentPage == totalPages)" @onclick="() => GoToPage(currentPage + 1)">التالي</button>
+                </div>
+            }
         </div>
     </div>
 </div>
@@ -67,6 +80,7 @@
 
     private List<PlanListItem> allPlanItems = new();
     private List<PlanTypeListItem> planTypeList = new();
+    private int openDropdownId;
     private string planSearchText = "";
     private int planPeriodFilter;
     private int editPlanId;
@@ -76,24 +90,72 @@
     private int planPlanTypeId;
     private int planPeriodVal = 2;
 
+    private const int pageSize = 10;
+    private int currentPage = 1;
+    private int totalPages => Math.Max(1, (int)Math.Ceiling((double)filteredPlanItems.Count / pageSize));
+    private List<PlanListItem> pagedPlanItems
+    {
+        get
+        {
+            if (currentPage > totalPages) currentPage = 1;
+            return filteredPlanItems.Skip((currentPage - 1) * pageSize).Take(pageSize).ToList();
+        }
+    }
+
     private List<PlanListItem> filteredPlanItems => allPlanItems.Where(p =>
         (string.IsNullOrWhiteSpace(planSearchText) || p.Name.Contains(planSearchText, StringComparison.OrdinalIgnoreCase)) &&
         (planPeriodFilter == 0 || p.Period == planPeriodFilter)).ToList();
 
-    protected override void OnInitialized() { RefreshData(); }
-    private void RefreshData() { allPlanItems = PlanSvc.GetAllPlans().ToList(); planTypeList = PlanTypeSvc.GetAllPlanTypes().ToList(); }
+    protected override void OnInitialized() {
+        RefreshData(); 
+    }
+    private void OnSearchInput(ChangeEventArgs e) { planSearchText = e.Value?.ToString() ?? ""; currentPage = 1; }
+    private void GoToPage(int page) { currentPage = page; }
+    private void RefreshData() 
+    { 
+        allPlanItems = PlanSvc.GetAllPlans().ToList(); planTypeList = PlanTypeSvc.GetActivePlanTypes().ToList(); 
+    }
 
     private void SavePlan()
     {
-        if (editPlanId > 0) { PlanSvc.UpdatePlan(new UpdatePlanRequest(editPlanId, planName, planDescription, planPrice, (Period)planPeriodVal, planPlanTypeId)); editPlanId = 0; }
-        else { PlanSvc.AddPlan(new AddPlanRequest(planName, planDescription, planPrice, (Period)planPeriodVal, planPlanTypeId)); }
-        ClearForm(); RefreshData();
+        if (editPlanId > 0) 
+        { 
+            PlanSvc.UpdatePlan(new UpdatePlanRequest(editPlanId, planName, planDescription, planPrice, (Period)planPeriodVal, planPlanTypeId)); 
+            editPlanId = 0; 
+        }
+        else 
+        { 
+            PlanSvc.AddPlan(new AddPlanRequest(planName, planDescription, planPrice, (Period)planPeriodVal, planPlanTypeId)); 
+        }
+        ClearForm(); 
+        RefreshData();
     }
 
-    private void ClearForm() { planName = ""; planDescription = ""; planPrice = 0; planPlanTypeId = 0; planPeriodVal = 2; }
-    private void EditPlan(int id) { var p = PlanSvc.GetPlanById(id); if (p != null) { editPlanId = p.Id; planName = p.Name; planDescription = p.Description; planPrice = p.Price; planPlanTypeId = p.PlanTypeId; planPeriodVal = (int)p.Period; } }
+    private void ClearForm() 
+    { 
+        planName = ""; 
+        planDescription = ""; 
+        planPrice = 0; 
+        planPlanTypeId = 0; 
+        planPeriodVal = 2; 
+    }
+    
+    private void EditPlan(int id) 
+    { 
+        var p = PlanSvc.GetPlanById(id); 
+        if (p != null) 
+        { 
+            editPlanId = p.Id; 
+            planName = p.Name; 
+            planDescription = p.Description; 
+            planPrice = p.Price; 
+            planPlanTypeId = p.PlanTypeId; 
+            planPeriodVal = (int)p.Period; 
+        } 
+    }
     private void CancelEdit() { editPlanId = 0; ClearForm(); }
-    private void DuplicatePlan(int id) { var p = PlanSvc.GetPlanById(id); if (p != null) { PlanSvc.AddPlan(new AddPlanRequest(p.Name + " (نسخة)", p.Description, p.Price, p.Period, p.PlanTypeId)); RefreshData(); } }
+    private void ToggleDropdown(int id) { openDropdownId = openDropdownId == id ? 0 : id; }
+    private void DuplicatePlan(int id) { var p = PlanSvc.GetPlanById(id); if (p != null) { planName = p.Name; planDescription = p.Description; planPrice = p.Price; planPeriodVal = (int)p.Period; planPlanTypeId = p.PlanTypeId; editPlanId = 0; } }
     private void TogglePlanStatus(int id) { var p = allPlanItems.FirstOrDefault(x => x.Id == id); if (p != null) { PlanSvc.SetPlanStatus(id, p.IsActive ? PlanStatus.NotActive : PlanStatus.Active); RefreshData(); } }
     private void DeletePlan(int id) { PlanSvc.DeletePlan(id); RefreshData(); }
     private void GoToPlan(int id) => Nav.NavigateTo($"/plan/{id}");

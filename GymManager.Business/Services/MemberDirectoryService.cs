@@ -422,6 +422,45 @@ public sealed class MemberDirectoryService
 
 		command.ExecuteNonQuery();
 
+		command.CommandText = """
+			CREATE TABLE IF NOT EXISTS Trainers (
+				Id INTEGER PRIMARY KEY AUTOINCREMENT,
+				Name TEXT NOT NULL,
+				YearsOfExperience INTEGER NOT NULL DEFAULT 0,
+				StartAt TEXT NOT NULL,
+				Status INTEGER NOT NULL DEFAULT 1,
+				ActiveAt TEXT NULL,
+				SalaryType INTEGER NOT NULL DEFAULT 1,
+				SalaryPerMonth REAL NOT NULL DEFAULT 0,
+				SalaryPerMember REAL NOT NULL DEFAULT 0,
+				Members TEXT NOT NULL DEFAULT '',
+				Experiences TEXT NOT NULL DEFAULT '',
+				Courses TEXT NOT NULL DEFAULT '',
+				PlanTypeId INTEGER NOT NULL,
+				PaymentDay INTEGER NOT NULL DEFAULT 31,
+				CreatedAt TEXT NOT NULL
+			);
+			""";
+
+		command.ExecuteNonQuery();
+
+		command.CommandText = """
+			CREATE TABLE IF NOT EXISTS Attendance (
+				Id INTEGER PRIMARY KEY AUTOINCREMENT,
+				MemberId INTEGER NOT NULL,
+				MemberName TEXT NOT NULL,
+				AttendDateTime TEXT NOT NULL,
+				AttendDay INTEGER NOT NULL,
+				AttendMonth INTEGER NOT NULL,
+				AttendYear INTEGER NOT NULL,
+				PlayType TEXT NOT NULL,
+				Status TEXT NOT NULL DEFAULT 'نشط',
+				SubscriptionId INTEGER NULL
+			);
+			""";
+
+		command.ExecuteNonQuery();
+
 		try
 		{
 			using var alterCommand = connection.CreateCommand();

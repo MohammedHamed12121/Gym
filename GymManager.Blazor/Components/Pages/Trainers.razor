@@ -75,7 +75,7 @@
         (string.IsNullOrWhiteSpace(trSearchText) || t.Name.Contains(trSearchText, StringComparison.OrdinalIgnoreCase)) &&
         (trFilterPlanType == 0 || t.PlanTypeId == trFilterPlanType)).ToList();
 
-    protected override void OnInitialized() { trPlanTypeList = PlanTypeSvc.GetAllPlanTypes().ToList(); allTrainerItems = TrainerSvc.GetAllTrainers().ToList(); }
+    protected override void OnInitialized() { trPlanTypeList = PlanTypeSvc.GetActivePlanTypes().ToList(); allTrainerItems = TrainerSvc.GetAllTrainers().ToList(); }
 
     private void AddTrainer()
     {

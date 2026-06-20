@@ -1,5 +1,14 @@
 ﻿@inherits LayoutComponentBase
 
+@code {
+    protected override void OnInitialized()
+    {
+        var culture = new CultureInfo("ar-EG");
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+    }
+}
+
 <div class="page">
     <div class="sidebar">
         <NavMenu />
