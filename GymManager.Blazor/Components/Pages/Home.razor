@@ -2,9 +2,8 @@
 @attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 @using GymManager.Business.Models
 
-<h1 class="page-title">الرئيسية</h1>
 
-<div class="grid-4 mb-3">
+<div class="grid-4 mb-3 mt-2">
     <div class="card"><div class="card-title">اشتراكات نشطة</div><div class="card-value" style="color:#22A06B">@dashSummary.ActiveSubscriptions</div></div>
     <div class="card"><div class="card-title">تجديد قريب</div><div class="card-value" style="color:#B7791F">@dashSummary.AboutToFinishSubscriptions</div></div>
     <div class="card"><div class="card-title">حضور اليوم</div><div class="card-value" style="color:#512BD4">@dashSummary.TodayCheckIns</div></div>
@@ -24,7 +23,7 @@
     </div>
     <div class="flex-2">
         <div class="card">
-            <div class="form-group"><input class="form-control" placeholder="بحث برقم العضوية أو الاسم..." @bind="searchText" /></div>
+            <div class="form-group"><input class="form-control" placeholder="بحث برقم العضوية أو الاسم..." value="@searchText" @oninput="OnSearchChanged" /></div>
             <table class="table">
                 <thead><tr><th>رقم</th><th>الاسم</th><th>الهاتف</th><th>الخطة</th><th>تاريخ الانتهاء</th><th>الحالة</th></tr></thead>
                 <tbody>
@@ -64,21 +63,10 @@
         memberList = MemberSvc.SearchMembers(string.IsNullOrWhiteSpace(searchText) ? null : searchText).ToList();
     }
 
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (!firstRender && _refreshPending)
-        {
-            _refreshPending = false;
-            RefreshData();
-            StateHasChanged();
-        }
-    }
-    private bool _refreshPending;
-
     private void OnSearchChanged(ChangeEventArgs e)
     {
         searchText = e.Value?.ToString() ?? "";
-        _refreshPending = true;
+        RefreshData();
     }
 
     private void AddMember()

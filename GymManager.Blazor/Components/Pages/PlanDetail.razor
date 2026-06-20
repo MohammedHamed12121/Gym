@@ -2,11 +2,10 @@
 @attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 @using GymManager.Business.Models
 
-<h1 class="page-title">تفاصيل الخطة</h1>
 
 @if (_plan != null)
 {
-    <div class="flex-row gap-2">
+    <div class="flex-row gap-2 mt-2">
         <div class="flex-1">
             <div class="card">
                 <h3>@_plan.Name</h3>

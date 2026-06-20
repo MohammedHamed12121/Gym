@@ -193,7 +193,7 @@ public sealed class MemberDirectoryService
 			items.Add(new MemberListItem
 			{
 				MemberId = memberId,
-				MemberIdText = $"رقم العضوية: {memberId}",
+				MemberIdText = memberId.ToString(CultureInfo.InvariantCulture),
 				Name = reader.GetString(1),
 				Phone = reader.GetString(2),
 				Plan = hasSubscription ? reader.GetString(4) : "بدون اشتراك",
@@ -248,14 +248,14 @@ public sealed class MemberDirectoryService
 
 		return new MemberDetails(
 			MemberId: reader.GetInt32(0),
-			MemberIdText: $"رقم العضوية: {reader.GetInt32(0)}",
+			MemberIdText: reader.GetInt32(0).ToString(CultureInfo.InvariantCulture),
 			Name: reader.GetString(1),
 			Phone: reader.GetString(2),
 			DateOfBirthText: dateOfBirthText,
 			AgeText: ageText,
 			CurrentHeightText: height.HasValue ? $"{height.Value:F1} سم" : string.Empty,
 			CurrentWeightText: weight.HasValue ? $"{weight.Value:F1} كجم" : string.Empty,
-			CreatedAtText: $"تاريخ التسجيل: {FromDatabaseDate(reader.GetString(4)):dd MMMM yyyy}");
+			CreatedAtText: FromDatabaseDate(reader.GetString(4)).ToString("dd MMMM yyyy", CultureInfo.CurrentCulture));
 	}
 
 	public DashboardSummary GetDashboardSummary()
