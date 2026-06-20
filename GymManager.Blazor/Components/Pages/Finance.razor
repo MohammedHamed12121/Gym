@@ -1,0 +1,56 @@
+@page "/finance"
+@attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+@using GymManager.Business.Models
+
+<h1 class="page-title">المالية</h1>
+
+<div class="flex-row gap-2 mb-3">
+    <div class="form-group" style="flex:1"><label class="form-label">من تاريخ</label><input class="form-control" type="date" @bind="finFromDate" /></div>
+    <div class="form-group" style="flex:1"><label class="form-label">إلى تاريخ</label><input class="form-control" type="date" @bind="finToDate" /></div>
+    <div class="form-group" style="display:flex;align-items:flex-end"><button class="btn btn-primary" @onclick="RefreshData">تصفية</button></div>
+</div>
+
+<div class="grid-3 mb-3">
+    <div class="card"><div class="card-title">إجمالي الوارد</div><div class="card-value" style="color:#22A06B">@finSummary.TotalIncome.ToString("N2") ج.م</div></div>
+    <div class="card"><div class="card-title">إجمالي الصادر</div><div class="card-value" style="color:#C2410C">@finSummary.TotalOutgoing.ToString("N2") ج.م</div></div>
+    <div class="card"><div class="card-title">صافي الربح</div><div class="card-value" style="color:#512BD4">@finSummary.NetProfit.ToString("N2") ج.م</div></div>
+</div>
+
+<div class="card">
+    <div class="form-group">
+        <select class="form-select" @bind="finTypeFilter">
+            <option value="0">الكل</option><option value="1">وارد</option><option value="2">صادر</option>
+        </select>
+    </div>
+    <table class="table">
+        <thead><tr><th>التصنيف</th><th>الوصف</th><th>المبلغ</th><th>التاريخ</th></tr></thead>
+        <tbody>
+            @foreach (var t in finTxList)
+            {
+                <tr>
+                    <td>@t.Category</td><td>@t.Description</td>
+                    <td style="color:@t.TypeColorHex">@t.AmountText</td><td>@t.DateText</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Inject] private FinanceService FinanceSvc { get; set; } = default!;
+
+    private DateTime finFromDate = new(DateTime.Now.Year, DateTime.Now.Month, 1);
+    private DateTime finToDate = DateTime.Now;
+    private int finTypeFilter;
+    private FinanceSummary finSummary = new(0, 0, 0, "", "");
+    private List<FinanceTransactionListItem> finTxList = new();
+
+    protected override void OnInitialized() { RefreshData(); }
+
+    private void RefreshData()
+    {
+        finSummary = FinanceSvc.GetSummary(finFromDate, finToDate);
+        TransactionType? type = finTypeFilter switch { 1 => TransactionType.Income, 2 => TransactionType.Outgoing, _ => null };
+        finTxList = FinanceSvc.SearchTransactions(finFromDate, finToDate, type, null).ToList();
+    }
+}

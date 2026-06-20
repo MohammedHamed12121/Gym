@@ -1,0 +1,52 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">إدارة الجيم</a>
+    </div>
+</div>
+
+<input type="checkbox" title="قائمة التصفح" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="nav-icon home-icon"></span> الرئيسية
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="subscriptions">
+                <span class="nav-icon subscriptions-icon"></span> الاشتراكات
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="attendance">
+                <span class="nav-icon attendance-icon"></span> سجل الحضور
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="plan-types">
+                <span class="nav-icon plantype-icon"></span> أنواع الخطط
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="plans">
+                <span class="nav-icon plans-icon"></span> الخطط
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="trainers">
+                <span class="nav-icon trainers-icon"></span> المدربين
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="finance">
+                <span class="nav-icon finance-icon"></span> المالية
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="settings">
+                <span class="nav-icon settings-icon"></span> الإعدادات
+            </NavLink>
+        </div>
+    </nav>
+</div>

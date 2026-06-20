@@ -1,0 +1,46 @@
+@page "/plan/{PlanId:int}"
+@attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+@using GymManager.Business.Models
+
+<h1 class="page-title">تفاصيل الخطة</h1>
+
+@if (_plan != null)
+{
+    <div class="flex-row gap-2">
+        <div class="flex-1">
+            <div class="card">
+                <h3>@_plan.Name</h3>
+                <div class="grid-2">
+                    <div><strong>الحالة:</strong> <span class="badge" style="background-color:@_plan.StatusColorHex">@_plan.Status</span></div>
+                    <div><strong>السعر:</strong> @_plan.PriceText</div>
+                    <div><strong>المدة:</strong> @_plan.PeriodName</div>
+                    <div><strong>نوع الخطة:</strong> @_plan.PlanTypeName</div>
+                </div>
+                @if (!string.IsNullOrEmpty(_plan.Description))
+                {
+                    <div class="mt-2"><strong>الوصف:</strong></div>
+                    <p>@_plan.Description</p>
+                }
+            </div>
+        </div>
+        <div class="flex-1">
+            <div class="flex-row gap-2">
+                <div class="card flex-1"><div class="card-title">عدد الأعضاء</div><div class="card-value" style="color:#512BD4">@_plan.MemberCount</div></div>
+                <div class="card flex-1"><div class="card-title">عدد المدربين</div><div class="card-value" style="color:#22A06B">@_plan.TrainerCount</div></div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card"><p class="text-muted">لم يتم العثور على الخطة</p></div>
+}
+
+@code {
+    [Parameter] public int PlanId { get; set; }
+    [Inject] private PlanService PlanSvc { get; set; } = default!;
+
+    private PlanDetails? _plan;
+
+    protected override void OnInitialized() { _plan = PlanSvc.GetPlanDetails(PlanId); }
+}

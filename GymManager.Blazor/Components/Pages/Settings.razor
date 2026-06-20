@@ -1,0 +1,23 @@
+@page "/settings"
+@attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+
+<h1 class="page-title">الإعدادات</h1>
+
+<div class="card" style="max-width:500px">
+    <div class="card-title" style="font-size:1rem;color:#C2410C">⚠️ تحذير: هذا الإجراء لا يمكن التراجع عنه</div>
+    <p class="text-muted">سيتم حذف جميع البيانات بما في ذلك الأعضاء والاشتراكات وسجلات الحضور والخطط والمدربين والمعاملات المالية.</p>
+    <button class="btn btn-danger" @onclick="ClearAllData">حذف جميع البيانات</button>
+</div>
+
+@code {
+    [Inject] private MemberDirectoryService MemberSvc { get; set; } = default!;
+
+    private async void ClearAllData()
+    {
+        bool confirmed = await Application.Current!.Windows[0].Page!.DisplayAlert("تأكيد", "هل أنت متأكد من حذف جميع البيانات؟", "نعم", "إلغاء");
+        if (confirmed)
+        {
+            MemberSvc.ClearAllData();
+        }
+    }
+}

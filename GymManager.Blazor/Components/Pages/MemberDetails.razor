@@ -1,0 +1,181 @@
+@page "/member/{MemberId:int}"
+@attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+@using GymManager.Core.Models
+@using GymManager.Business.Models
+
+<h1 class="page-title">تفاصيل العضو</h1>
+
+@if (_detail != null)
+{
+    <div class="flex-row gap-2">
+        <div class="flex-1">
+            <div class="card">
+                <div class="flex-row gap-2 mb-2">
+                    <h3 style="flex:1">@_detail.Name</h3>
+                    <span class="badge badge-active">رقم @_detail.MemberIdText</span>
+                </div>
+                <div class="grid-2">
+                    <div><strong>الهاتف:</strong> @_detail.Phone</div>
+                    <div><strong>تاريخ الميلاد:</strong> @_detail.DateOfBirthText</div>
+                    <div><strong>العمر:</strong> @_detail.AgeText</div>
+                    <div><strong>تاريخ التسجيل:</strong> @_detail.CreatedAtText</div>
+                    <div><strong>الطول:</strong> @_detail.CurrentHeightText</div>
+                    <div><strong>الوزن:</strong> @_detail.CurrentWeightText</div>
+                </div>
+            </div>
+            <div class="card">
+                <h4>القياسات</h4>
+                <div class="flex-row gap-1 mb-2">
+                    <div class="flex-1"><label class="form-label">الطول (سم)</label><input class="form-control" type="number" step="0.1" @bind="measHeight" /></div>
+                    <div class="flex-1"><label class="form-label">الوزن (كجم)</label><input class="form-control" type="number" step="0.1" @bind="measWeight" /></div>
+                    <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" @onclick="AddMeasurement">إضافة</button></div>
+                </div>
+                <table class="table">
+                    <thead><tr><th>الطول</th><th>الوزن</th><th>التاريخ</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in measHistory)
+                        {
+                            <tr><td>@m.HeightText</td><td>@m.WeightText</td><td>@m.Date.ToString("yyyy-MM-dd")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="flex-1">
+            <div class="card">
+                <div class="flex-row gap-2 mb-2">
+                    <h4 style="flex:1">الاشتراكات</h4>
+                    <button class="btn btn-primary btn-sm" @onclick="GoToSubs">إضافة اشتراك</button>
+                </div>
+                <table class="table">
+                    <thead><tr><th>الخطة</th><th>السعر</th><th>تاريخ البدء</th><th>تاريخ الانتهاء</th><th>الحالة</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var s in memberSubs)
+                        {
+                            <tr>
+                                <td>@s.PlanName</td><td>@s.PriceText</td><td>@s.ActivatedAtText</td><td>@s.FinishedDateText</td>
+                                <td><span class="badge" style="background-color:@s.StatusColorHex">@s.Status</span></td>
+                                <td>
+                                    @if (s.CanCheckIn && !s.HasAttendedToday) { <button class="btn btn-success btn-sm" @onclick="() => CheckInMember(s)">تسجيل حضور</button> }
+                                    else if (s.HasAttendedToday) { <span style="color:#22A06B">✓</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card">
+                <h4>سجل الحضور</h4>
+                <div class="flex-row gap-1 mb-2">
+                    <div class="flex-1">
+                        <select class="form-select" @bind="attYearFilter">
+                            <option value="0">كل السنوات</option>
+                            @for (int y = 2020; y <= DateTime.Now.Year; y++) { <option value="@y">@y</option> }
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <select class="form-select" @bind="attMonthFilter">
+                            <option value="0">كل الشهور</option>
+                            @for (int m = 1; m <= 12; m++) { <option value="@m">@m</option> }
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <select class="form-select" @bind="attDayFilter">
+                            <option value="0">كل الأيام</option>
+                            @for (int d = 1; d <= 31; d++) { <option value="@d">@d</option> }
+                        </select>
+                    </div>
+                    <div style="display:flex;align-items:flex-end"><button class="btn btn-secondary btn-sm" @onclick="ClearAttFilters">مسح</button></div>
+                </div>
+                <table class="table">
+                    <thead><tr><th>التاريخ</th><th>الوقت</th><th>نوع التمرين</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in memberAttHistory)
+                        {
+                            <tr>
+                                <td>@a.AttendDateTime.ToString("yyyy-MM-dd")</td>
+                                <td>@a.AttendDateTime.ToString("hh:mm tt")</td>
+                                <td>@a.PlayType</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <p class="text-muted">لم يتم العثور على العضو</p>
+        <a href="/" class="btn btn-primary">العودة للرئيسية</a>
+    </div>
+}
+
+@code {
+    [Parameter] public int MemberId { get; set; }
+
+    [Inject] private MemberDirectoryService MemberSvc { get; set; } = default!;
+    [Inject] private SubscriptionService SubSvc { get; set; } = default!;
+    [Inject] private AttendanceService AttendSvc { get; set; } = default!;
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+
+    private Business.Models.MemberDetails? _detail;
+    private List<MemberMeasurementListItem> measHistory = new();
+    private List<SubscriptionListItem> memberSubs = new();
+    private List<GymManager.Core.Models.Attendance> memberAttHistory = new();
+    private decimal measHeight;
+    private decimal measWeight;
+    private int attYearFilter;
+    private int attMonthFilter;
+    private int attDayFilter;
+
+    protected override void OnInitialized()
+    {
+        LoadData();
+    }
+
+    private void LoadData()
+    {
+        _detail = MemberSvc.GetMemberDetails(MemberId);
+        if (_detail != null)
+        {
+            measHistory = MemberSvc.GetMeasurementHistory(MemberId).ToList();
+            memberSubs = SubSvc.GetMemberSubscriptions(MemberId).ToList();
+            var todayAtt = AttendSvc.GetTodayAttendance()
+                .Where(a => a.MemberId == MemberId)
+                .Select(a => a.SubscriptionId)
+                .ToHashSet();
+            foreach (var s in memberSubs)
+                s.HasAttendedToday = todayAtt.Contains(s.Id);
+            LoadAttHistory();
+        }
+    }
+
+    private void LoadAttHistory()
+    {
+        memberAttHistory = AttendSvc.GetMemberAttendanceFiltered(MemberId,
+            attYearFilter > 0 ? attYearFilter : null,
+            attMonthFilter > 0 ? attMonthFilter : null,
+            attDayFilter > 0 ? attDayFilter : null, 50).ToList();
+    }
+
+    private void AddMeasurement()
+    {
+        if (measHeight > 0 && measWeight > 0)
+        {
+            MemberSvc.AddMeasurement(MemberId, measHeight, measWeight);
+            measHeight = 0; measWeight = 0;
+            measHistory = MemberSvc.GetMeasurementHistory(MemberId).ToList();
+            _detail = MemberSvc.GetMemberDetails(MemberId);
+        }
+    }
+
+    private void CheckInMember(SubscriptionListItem sub) {
+        AttendSvc.CheckIn(MemberId, _detail!.Name, sub.Id, sub.PlanName);
+        LoadData();
+    }
+
+    private void ClearAttFilters() { attYearFilter = 0; attMonthFilter = 0; attDayFilter = 0; LoadAttHistory(); }
+    private void GoToSubs() => Nav.NavigateTo("/subscriptions");
+}

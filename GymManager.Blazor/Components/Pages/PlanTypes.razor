@@ -1,0 +1,103 @@
+@page "/plan-types"
+@attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+
+<h1 class="page-title">أنواع الخطط</h1>
+
+<div class="flex-row gap-2">
+    <div class="flex-1">
+        <div class="card">
+            <h3>إضافة نوع جديد</h3>
+            <div class="form-group">
+                <label class="form-label">الاسم</label>
+                <input class="form-control" @bind="newName" />
+            </div>
+            <button class="btn btn-primary w-100" @onclick="AddPlanType">إضافة</button>
+        </div>
+    </div>
+    <div class="flex-2">
+        <div class="card">
+            <div class="form-group">
+                <input class="form-control" placeholder="بحث..." @bind="searchText" @oninput="OnSearch" />
+            </div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>الاسم</th>
+                        <th>الحالة</th>
+                        <th></th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pt in filteredList)
+                    {
+                        <tr>
+                            <td>@pt.Name</td>
+                            <td><span class="badge" style="background-color:@pt.StatusColorHex">@pt.Status</span></td>
+                            <td>
+                                <button class="btn btn-sm @(pt.IsActive ? "btn-secondary" : "btn-success")" @onclick="() => ToggleStatus(pt.Id)">
+                                    @(pt.IsActive ? "تعطيل" : "تفعيل")
+                                </button>
+                            </td>
+                            <td>
+                                <button class="btn btn-danger btn-sm" @onclick="() => DeletePlanType(pt.Id)">حذف</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject] private PlanTypeService PlanTypeSvc { get; set; } = default!;
+
+    private string newName = "";
+    private string searchText = "";
+    private List<PlanTypeListItem> allItems = new();
+    private List<PlanTypeListItem> filteredList => string.IsNullOrEmpty(searchText)
+        ? allItems
+        : allItems.Where(x => x.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        allItems = PlanTypeSvc.GetAllPlanTypes().ToList();
+    }
+
+    private void AddPlanType()
+    {
+        if (!string.IsNullOrWhiteSpace(newName))
+        {
+            PlanTypeSvc.AddPlanType(new AddPlanTypeRequest(newName.Trim()));
+            newName = "";
+            Refresh();
+        }
+    }
+
+    private void ToggleStatus(int id)
+    {
+        var item = allItems.FirstOrDefault(x => x.Id == id);
+        if (item != null)
+        {
+            PlanTypeSvc.SetPlanTypeStatus(id, item.IsActive ? PlanTypeStatus.NotActive : PlanTypeStatus.Active);
+            Refresh();
+        }
+    }
+
+    private void DeletePlanType(int id)
+    {
+        PlanTypeSvc.DeletePlanType(id);
+        Refresh();
+    }
+
+    private void OnSearch(ChangeEventArgs e)
+    {
+        searchText = e.Value?.ToString() ?? "";
+    }
+}

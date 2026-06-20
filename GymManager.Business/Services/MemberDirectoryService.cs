@@ -381,6 +381,32 @@ public sealed class MemberDirectoryService
 		command.ExecuteNonQuery();
 
 		command.CommandText = """
+			CREATE TABLE IF NOT EXISTS PlanTypes (
+				Id INTEGER PRIMARY KEY AUTOINCREMENT,
+				Name TEXT NOT NULL,
+				Status INTEGER NOT NULL DEFAULT 1,
+				CreatedAt TEXT NOT NULL
+			);
+			""";
+
+		command.ExecuteNonQuery();
+
+		command.CommandText = """
+			CREATE TABLE IF NOT EXISTS Plans (
+				Id INTEGER PRIMARY KEY AUTOINCREMENT,
+				Name TEXT NOT NULL,
+				Description TEXT NOT NULL,
+				Price REAL NOT NULL,
+				Period INTEGER NOT NULL DEFAULT 1,
+				PlanTypeId INTEGER NOT NULL,
+				Status INTEGER NOT NULL DEFAULT 1,
+				CreatedAt TEXT NOT NULL
+			);
+			""";
+
+		command.ExecuteNonQuery();
+
+		command.CommandText = """
 			CREATE TABLE IF NOT EXISTS Subscriptions (
 				Id INTEGER PRIMARY KEY AUTOINCREMENT,
 				MemberId INTEGER NOT NULL,

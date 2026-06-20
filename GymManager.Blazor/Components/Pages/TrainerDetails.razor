@@ -1,0 +1,94 @@
+@page "/trainer/{TrainerId:int}"
+@attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+@using GymManager.Business.Models
+
+<h1 class="page-title">تفاصيل المدرب</h1>
+
+@if (_trainer != null)
+{
+    <div class="flex-row gap-2">
+        <div class="flex-1">
+            <div class="card">
+                <div class="flex-row gap-2 mb-2">
+                    <h3 style="flex:1">@_trainer.Name</h3>
+                    <span class="badge" style="background-color:@_trainer.StatusColorHex">@_trainer.Status</span>
+                </div>
+                <div class="grid-2">
+                    <div><strong>سنوات الخبرة:</strong> @_trainer.YearsOfExperienceText</div>
+                    <div><strong>نوع الراتب:</strong> @_trainer.SalaryTypeText</div>
+                    <div><strong>إجمالي الراتب:</strong> @_trainer.SalaryTotalText</div>
+                    <div><strong>الراتب الشهري:</strong> @_trainer.SalaryPerMonthText</div>
+                    <div><strong>راتب العضو:</strong> @_trainer.SalaryPerMemberText</div>
+                    <div><strong>تاريخ البدء:</strong> @_trainer.StartAtText</div>
+                    <div><strong>تاريخ التفعيل:</strong> @_trainer.ActiveAtText</div>
+                    <div><strong>نوع الخطة:</strong> @_trainer.PlanTypeName</div>
+                    <div><strong>يوم الدفع:</strong> @_trainer.PaymentDayText</div>
+                    <div><strong>حالة الدفع:</strong> <span style="color:@_trainer.PaymentStatusColor">@_trainer.PaymentStatusText</span></div>
+                </div>
+                <div class="mt-2"><strong>عدد الأعضاء:</strong> @_trainer.MembersCountText</div>
+
+                @{
+                    var expList = string.IsNullOrEmpty(_trainer.Experiences) ? new List<string>() : _trainer.Experiences.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+                    var courseList = string.IsNullOrEmpty(_trainer.Courses) ? new List<string>() : _trainer.Courses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+                }
+
+                @if (expList.Count > 0)
+                {
+                    <div class="mt-2"><strong>الخبرات:</strong></div>
+                    <ul>@foreach (var exp in expList) { <li>@exp</li> }</ul>
+                }
+                @if (courseList.Count > 0)
+                {
+                    <div class="mt-2"><strong>الدورات:</strong></div>
+                    <ul>@foreach (var c in courseList) { <li>@c</li> }</ul>
+                }
+            </div>
+        </div>
+        <div class="flex-1">
+            <div class="card">
+                @if (_trainer.CanActivate)
+                {
+                    <button class="btn btn-success w-100 mb-2" @onclick="ToggleStatus">@(_trainer.Status == "نشط" ? "إلغاء التفعيل" : "تفعيل")</button>
+                }
+                @if (_trainer.CanPaySalary)
+                {
+                    <button class="btn btn-primary w-100" @onclick="PaySalary">دفع الراتب</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <p class="text-muted">لم يتم العثور على المدرب</p>
+    </div>
+}
+
+@code {
+    [Parameter] public int TrainerId { get; set; }
+
+    [Inject] private TrainerService TrainerSvc { get; set; } = default!;
+    [Inject] private FinanceService FinanceSvc { get; set; } = default!;
+
+    private Business.Models.TrainerDetails? _trainer;
+
+    protected override void OnInitialized() { _trainer = TrainerSvc.GetTrainerDetails(TrainerId); }
+
+    private void ToggleStatus()
+    {
+        TrainerSvc.ToggleStatus(TrainerId);
+        _trainer = TrainerSvc.GetTrainerDetails(TrainerId);
+    }
+
+    private void PaySalary()
+    {
+        if (_trainer != null)
+        {
+            FinanceSvc.AddTransaction(new AddFinanceTransactionRequest(
+                TransactionType.Outgoing, _trainer.SalaryTotal, "راتب مدرب",
+                TrainerId, "Trainer", $"راتب {_trainer.Name}", DateTime.Now));
+            _trainer = TrainerSvc.GetTrainerDetails(TrainerId);
+        }
+    }
+}

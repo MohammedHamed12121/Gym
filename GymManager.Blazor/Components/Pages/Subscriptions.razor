@@ -1,0 +1,217 @@
+@page "/subscriptions"
+@attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+@using GymManager.Business.Models
+
+<h1 class="page-title">الاشتراكات</h1>
+
+<div class="flex-row gap-2">
+    <div class="flex-1">
+        <div class="card">
+            <h3>إضافة اشتراك</h3>
+            <div class="form-group">
+                <label class="form-label">رقم العضو</label>
+                <input class="form-control" value="@addMemberIdText" @oninput="OnMemberIdChanged" />
+                @if (!string.IsNullOrEmpty(resolvedName))
+                {
+                    <small class="text-muted">@resolvedName</small>
+                }
+            </div>
+            <div class="form-group">
+                <label class="form-label">نوع الخطة</label>
+                <select class="form-select" value="@addPlanTypeId" @onchange="OnPlanTypeChanged">
+                    <option value="0">-- اختر --</option>
+                    @foreach (var pt in ptList)
+                    {
+                        <option value="@pt.Id">@pt.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">الخطة</label>
+                <select class="form-select" @bind="addPlanId">
+                    <option value="0">-- اختر --</option>
+                    @foreach (var p in filteredPlanList)
+                    {
+                        <option value="@p.Id">@p.Name - @p.PriceText</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">المدرب</label>
+                <select class="form-select" @bind="addTrainerId">
+                    <option value="0">-- بدون مدرب --</option>
+                    @foreach (var t in filteredTrainerList)
+                    {
+                        <option value="@t.Id">@t.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">تاريخ البدء</label>
+                <input class="form-control" type="date" @bind="addActivatedAt" />
+            </div>
+            <button class="btn btn-primary w-100" @onclick="AddSubscription">إضافة اشتراك</button>
+            @if (!string.IsNullOrEmpty(subError))
+            {
+                <div class="text-danger mt-1">@subError</div>
+            }
+        </div>
+    </div>
+    <div class="flex-2">
+        <div class="card">
+            <div class="flex-row gap-1 mb-2">
+                <input class="form-control" placeholder="بحث..." @bind="filterText" style="flex:2" />
+                <select class="form-select" @bind="filterPlanType" style="flex:1">
+                    <option value="0">كل الأنواع</option>
+                    @foreach (var pt in ptList)
+                    {
+                        <option value="@pt.Id">@pt.Name</option>
+                    }
+                </select>
+                <select class="form-select" @bind="filterTrainer" style="flex:1">
+                    <option value="0">كل المدربين</option>
+                    @foreach (var t in allTrainerList)
+                    {
+                        <option value="@t.Id">@t.Name</option>
+                    }
+                </select>
+            </div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>العضو</th>
+                        <th>الخطة</th>
+                        <th>الحالة</th>
+                        <th>السعر</th>
+                        <th>تاريخ البدء</th>
+                        <th>تاريخ الانتهاء</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in subList)
+                    {
+                        <tr>
+                            <td>@s.MemberName</td>
+                            <td>@s.PlanName</td>
+                            <td><span class="badge" style="background-color:@s.StatusColorHex">@s.Status</span></td>
+                            <td>@s.PriceText</td>
+                            <td>@s.ActivatedAtText</td>
+                            <td>@s.FinishedDateText</td>
+                            <td>
+                                @if (s.CanReactivate)
+                                {
+                                    <button class="btn btn-success btn-sm" @onclick="() => ReactivateSub(s.Id)">تجديد</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject] private SubscriptionService SubSvc { get; set; } = default!;
+    [Inject] private MemberDirectoryService MemberSvc { get; set; } = default!;
+
+    private string addMemberIdText = "";
+    private string resolvedName = "";
+    private int addPlanTypeId;
+    private int addPlanId;
+    private int addTrainerId;
+    private DateTime addActivatedAt = DateTime.Now;
+    private string subError = "";
+
+    private string filterText = "";
+    private int filterPlanType;
+    private int filterTrainer;
+
+    private List<PlanTypeListItem> ptList = new();
+    private List<PlanListItem> allPlanList = new();
+    private List<PlanListItem> filteredPlanList = new();
+    private List<TrainerListItem> allTrainerList = new();
+    private List<TrainerListItem> filteredTrainerList = new();
+    private List<SubscriptionListItem> subList = new();
+
+    protected override void OnInitialized()
+    {
+        ptList = SubSvc.GetAllPlanTypes().ToList();
+        allPlanList = SubSvc.GetAllPlans().ToList();
+        allTrainerList = SubSvc.GetAllTrainers().ToList();
+        filteredPlanList = allPlanList;
+        filteredTrainerList = allTrainerList;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) RefreshSubscriptions();
+    }
+
+    private void OnMemberIdChanged(ChangeEventArgs e)
+    {
+        addMemberIdText = e.Value?.ToString() ?? "";
+        if (int.TryParse(addMemberIdText, out var id))
+        {
+            resolvedName = MemberSvc.GetMemberName(id) ?? "";
+        }
+        else
+        {
+            resolvedName = "";
+        }
+    }
+
+    private void OnPlanTypeChanged(ChangeEventArgs e)
+    {
+        _ = int.TryParse(e.Value?.ToString(), out addPlanTypeId);
+        var planTypeName = ptList.FirstOrDefault(x => x.Id == addPlanTypeId)?.Name ?? "";
+        filteredPlanList = addPlanTypeId > 0
+            ? allPlanList.Where(p => p.PlanTypeName == planTypeName).ToList()
+            : allPlanList;
+        filteredTrainerList = addPlanTypeId > 0
+            ? allTrainerList.Where(t => t.PlanTypeId == addPlanTypeId).ToList()
+            : allTrainerList;
+        addPlanId = 0;
+        addTrainerId = 0;
+    }
+
+    private void RefreshSubscriptions()
+    {
+        subList = SubSvc.SearchSubscriptions(
+            string.IsNullOrWhiteSpace(filterText) ? null : filterText,
+            filterPlanType > 0 ? filterPlanType : null,
+            filterTrainer > 0 ? filterTrainer : null,
+            null).ToList();
+    }
+
+    private void AddSubscription()
+    {
+        subError = "";
+        if (!int.TryParse(addMemberIdText, out var memberId) || memberId <= 0)
+        {
+            subError = "رقم عضو صحيح مطلوب";
+            return;
+        }
+        if (addPlanId <= 0)
+        {
+            subError = "يرجى اختيار خطة";
+            return;
+        }
+        var request = new AddSubscriptionRequest(memberId, addPlanId, addActivatedAt, addTrainerId > 0 ? addTrainerId : null);
+        SubSvc.CreateSubscription(request);
+        addMemberIdText = "";
+        resolvedName = "";
+        addPlanTypeId = 0;
+        addPlanId = 0;
+        addTrainerId = 0;
+        addActivatedAt = DateTime.Now;
+        RefreshSubscriptions();
+    }
+
+    private void ReactivateSub(int subId)
+    {
+        SubSvc.ReactivateSubscription(subId, DateTime.Now);
+        RefreshSubscriptions();
+    }
+}

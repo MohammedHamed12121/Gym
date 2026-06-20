@@ -1,0 +1,65 @@
+@page "/attendance"
+@attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+@using GymManager.Core.Models
+@using GymManager.Business.Models
+
+<h1 class="page-title">سجل الحضور</h1>
+
+<div class="grid-2 mb-3">
+    <div class="card"><div class="card-title">حضور اليوم</div><div class="card-value" style="color:#512BD4">@attSummary.TodayCount</div></div>
+    <div class="card"><div class="card-title">حضور هذا الشهر</div><div class="card-value" style="color:#22A06B">@attSummary.MonthCount</div></div>
+</div>
+
+<div class="card">
+    <div class="form-group"><input class="form-control" placeholder="بحث برقم العضو..." @bind="attSearchText" /></div>
+    <table class="table">
+        <thead><tr><th>رقم العضو</th><th>الاسم</th><th>الوقت</th><th>نوع التمرين</th></tr></thead>
+        <tbody>
+            @foreach (var a in attRecords)
+            {
+                <tr>
+                    <td>@a.MemberId</td><td>@a.MemberName</td>
+                    <td>@a.AttendDateTime.ToString("hh:mm tt")</td>
+                    <td><span class="badge badge-active">@a.PlayType</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Inject] private AttendanceService AttendanceSvc { get; set; } = default!;
+
+    private AttendanceSummary attSummary = new(0, 0);
+    private List<GymManager.Core.Models.Attendance> attRecords = new();
+    private string attSearchText = "";
+
+    protected override void OnInitialized()
+    {
+        RefreshData();
+    }
+
+    private void RefreshData()
+    {
+        attSummary = AttendanceSvc.GetAttendanceSummary();
+        attRecords = string.IsNullOrWhiteSpace(attSearchText)
+            ? AttendanceSvc.GetTodayAttendance().ToList()
+            : AttendanceSvc.SearchAttendance(attSearchText).ToList();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender && _dirty)
+        {
+            _dirty = false;
+            RefreshData();
+            StateHasChanged();
+        }
+    }
+    private bool _dirty;
+    private void OnSearchChanged(ChangeEventArgs e)
+    {
+        attSearchText = e.Value?.ToString() ?? "";
+        _dirty = true;
+    }
+}
