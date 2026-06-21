@@ -36,20 +36,41 @@
     <div class="flex-2">
         <div class="card">
             <div class="flex-row gap-1 mb-2">
-                <input class="form-control" placeholder="بحث..." @bind="trSearchText" style="flex:2" />
-                <select class="form-select" @bind="trFilterPlanType" style="flex:1">
+                <input class="form-control" placeholder="بحث..." value="@trSearchText" @oninput="OnSearchInput" style="flex:2" />
+                <select class="form-select" value="@trFilterPlanType" @onchange="OnFilterPlanType" style="flex:1">
                     <option value="0">كل الأنواع</option>
                     @foreach (var pt in trPlanTypeList) { <option value="@pt.Id">@pt.Name</option> }
                 </select>
             </div>
             <table class="table">
-                <thead><tr><th>الاسم</th><th>سنوات الخبرة</th><th>نوع الخطة</th><th>الراتب</th><th>الحالة</th></tr></thead>
+                <thead><tr><th>الاسم</th><th>سنوات الخبرة</th><th>نوع الخطة</th><th>الراتب</th><th>الحالة</th><th></th></tr></thead>
                 <tbody>
                     @foreach (var t in filteredTrainerItems)
                     {
                         <tr style="cursor:pointer" @onclick="() => GoToTrainer(t.Id)">
                             <td>@t.Name</td><td>@t.YearsOfExperienceText</td><td>@t.PlanTypeName</td><td>@t.SalaryTotalText</td>
                             <td><span class="badge" style="background-color:@t.StatusColorHex">@t.Status</span></td>
+                            <td style="position:relative" @onclick="() => openDropdownId = 0">
+                                <button class="btn btn-sm btn-light btn-icon" @onclick:stopPropagation="true"
+                                        @onclick="() => ToggleDropdown(t.Id)">⋮</button>
+                                @if (openDropdownId == t.Id)
+                                {
+                                    <div class="dropdown-menu-custom" @onclick:stopPropagation="true">
+                                        @if (t.IsActive && !t.IsPaidThisMonth)
+                                        {
+                                            <button @onclick="() => { openDropdownId = 0; ShowPayConfirm(t); }">دفع الراتب</button>
+                                        }
+                                        @if (t.IsActive)
+                                        {
+                                            <button @onclick="() => { openDropdownId = 0; ToggleTrainerStatus(t.Id); }">إلغاء التفعيل</button>
+                                        }
+                                        else
+                                        {
+                                            <button @onclick="() => { openDropdownId = 0; ToggleTrainerStatus(t.Id); }">تفعيل</button>
+                                        }
+                                    </div>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -58,9 +79,26 @@
     </div>
 </div>
 
+@if (showPayPopup)
+{
+    <div class="modal-overlay" @onclick="CancelPay">
+        <div class="modal-content" @onclick:stopPropagation="true">
+            <h4>تأكيد صرف الراتب</h4>
+            <p>المدرب: <strong>@payTrainerName</strong></p>
+            <p>إجمالي الراتب المستحق: <strong style="color:#C2410C;font-size:1.2rem">@payTotalText</strong></p>
+            <p class="text-muted" style="font-size:0.85rem">سيتم تسجيل المبلغ كمصروف في سجل المالية</p>
+            <div class="flex-row gap-1" style="justify-content:center;margin-top:1rem">
+                <button class="btn btn-primary" @onclick="ConfirmPay">تأكيد الصرف</button>
+                <button class="btn btn-secondary" @onclick="CancelPay">إلغاء</button>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Inject] private TrainerService TrainerSvc { get; set; } = default!;
     [Inject] private PlanTypeService PlanTypeSvc { get; set; } = default!;
+    [Inject] private FinanceService FinanceSvc { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
 
     private string trName = ""; private int trYears; private int trSalaryType = 1;
@@ -75,14 +113,60 @@
         (string.IsNullOrWhiteSpace(trSearchText) || t.Name.Contains(trSearchText, StringComparison.OrdinalIgnoreCase)) &&
         (trFilterPlanType == 0 || t.PlanTypeId == trFilterPlanType)).ToList();
 
-    protected override void OnInitialized() { trPlanTypeList = PlanTypeSvc.GetActivePlanTypes().ToList(); allTrainerItems = TrainerSvc.GetAllTrainers().ToList(); }
+    private int openDropdownId;
+    private bool showPayPopup;
+    private int payTrainerId;
+    private string payTrainerName = "";
+    private decimal payTotal;
+    private string payTotalText => $"{payTotal:F2} ج.م";
+
+    protected override void OnInitialized() { trPlanTypeList = PlanTypeSvc.GetActivePlanTypes().ToList(); RefreshTrainers(); }
+
+    private void OnSearchInput(ChangeEventArgs e) { trSearchText = e.Value?.ToString() ?? ""; }
+
+    private void OnFilterPlanType(ChangeEventArgs e)
+    {
+        _ = int.TryParse(e.Value?.ToString(), out trFilterPlanType);
+    }
+
+    private void RefreshTrainers() { allTrainerItems = TrainerSvc.GetAllTrainers().ToList(); }
 
     private void AddTrainer()
     {
         TrainerSvc.AddTrainer(new AddTrainerRequest(trName, trYears, trStartAt, (SalaryType)trSalaryType, trSalaryMonth, trSalaryMember, trExperiences, trCourses, trPlanTypeId));
         trName = ""; trYears = 0; trSalaryMonth = 0; trSalaryMember = 0; trExperiences = ""; trCourses = ""; trPlanTypeId = 0; trStartAt = DateTime.Now;
-        allTrainerItems = TrainerSvc.GetAllTrainers().ToList();
+        RefreshTrainers();
     }
 
     private void GoToTrainer(int id) => Nav.NavigateTo($"/trainer/{id}");
+
+    private void ToggleDropdown(int id) { openDropdownId = openDropdownId == id ? 0 : id; }
+
+    private void ToggleTrainerStatus(int id)
+    {
+        TrainerSvc.ToggleStatus(id);
+        RefreshTrainers();
+    }
+
+    private void ShowPayConfirm(TrainerListItem t)
+    {
+        payTrainerId = t.Id;
+        payTrainerName = t.Name;
+        payTotal = TrainerSvc.GetTrainerTotalSalary(t.Id);
+        showPayPopup = true;
+    }
+
+    private void ConfirmPay()
+    {
+        FinanceSvc.AddTransaction(new AddFinanceTransactionRequest(
+            TransactionType.Outgoing, payTotal, "راتب مدرب",
+            payTrainerId, "Trainer", $"راتب {payTrainerName}", DateTime.Now));
+        showPayPopup = false;
+        RefreshTrainers();
+    }
+
+    private void CancelPay()
+    {
+        showPayPopup = false;
+    }
 }

@@ -1,0 +1,71 @@
+@using GymManager.Business.Models
+
+<div class="plan-select-wrapper" @onclick:stopPropagation="true">
+    <input class="form-control" placeholder="اختر مدرب..." value="@displayText" @oninput="OnSearch" @onfocus="OpenDropdown" @onblur="CloseDropdown" @onclick:stopPropagation="true" />
+    @if (isOpen)
+    {
+        <div class="plan-select-dropdown" @onclick:stopPropagation="true">
+            @foreach (var t in filteredTrainers)
+            {
+                <div class="plan-select-item @(t.Id == SelectedTrainerId ? "selected" : "")" @onmousedown="() => SelectTrainer(t.Id, t.Name)">
+                    <span>@t.Name</span>
+                    <small style="color:#6b7280">@t.PlanTypeName</small>
+                </div>
+            }
+            @if (!filteredTrainers.Any())
+            {
+                <div class="plan-select-empty">لا توجد نتائج</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Inject] private TrainerService TrainerSvc { get; set; } = default!;
+
+    [Parameter] public int SelectedTrainerId { get; set; }
+    [Parameter] public EventCallback<int> SelectedTrainerIdChanged { get; set; }
+    [Parameter] public int FilterPlanTypeId { get; set; }
+
+    private string searchText = "";
+    private string displayText = "";
+    private bool isOpen;
+    private List<TrainerListItem> allTrainers = new();
+
+    private List<TrainerListItem> filteredTrainers => allTrainers.Where(t =>
+        (FilterPlanTypeId == 0 || t.PlanTypeId == FilterPlanTypeId) &&
+        (string.IsNullOrWhiteSpace(searchText) || t.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+    ).ToList();
+
+    protected override void OnInitialized()
+    {
+        allTrainers = TrainerSvc.GetAllTrainers().Where(t => t.IsActive).ToList();
+        var selected = allTrainers.FirstOrDefault(t => t.Id == SelectedTrainerId);
+        if (selected != null) displayText = selected.Name;
+    }
+
+    private void OnSearch(ChangeEventArgs e)
+    {
+        searchText = e.Value?.ToString() ?? "";
+        isOpen = true;
+    }
+
+    private void OpenDropdown()
+    {
+        searchText = "";
+        isOpen = true;
+    }
+
+    private void CloseDropdown()
+    {
+        Task.Delay(150).ContinueWith(_ => { isOpen = false; InvokeAsync(StateHasChanged); });
+    }
+
+    private async Task SelectTrainer(int id, string name)
+    {
+        displayText = name;
+        searchText = "";
+        isOpen = false;
+        await SelectedTrainerIdChanged.InvokeAsync(id);
+    }
+}

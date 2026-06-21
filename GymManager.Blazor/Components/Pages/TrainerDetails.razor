@@ -7,11 +7,36 @@
 @if (_trainer != null)
 {
     <div class="flex-row gap-2">
-        <div class="flex-1">
+        <div class="flex-2">
             <div class="card">
-                <div class="flex-row gap-2 mb-2">
-                    <h3 style="flex:1">@_trainer.Name</h3>
+                <div class="flex-row gap-2 mb-2" style="align-items:center">
+                    <h3 style="flex:1;margin:0">@_trainer.Name</h3>
                     <span class="badge" style="background-color:@_trainer.StatusColorHex">@_trainer.Status</span>
+                    @if (_trainer.CanPaySalary)
+                    {
+                        <button class="btn btn-primary btn-sm" @onclick="PaySalary" title="دفع الراتب">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M4 10.781c.148 1.667 1.513 2.85 3.591 3.003V15h1.043v-1.216c2.27-.179 3.678-1.438 3.678-3.3 0-1.59-.947-2.51-2.956-3.028l-.722-.187V3.467c1.122.11 1.879.714 2.07 1.616h1.47c-.166-1.6-1.54-2.748-3.54-2.875V1H7.591v1.233c-1.939.23-3.27 1.472-3.27 3.156 0 1.454.966 2.483 2.661 2.917l.61.162v4.031c-1.149-.17-1.94-.8-2.131-1.718H4zm3.391-3.836c-1.043-.263-1.6-.825-1.6-1.616 0-.944.704-1.641 1.8-1.828v3.495l-.2-.05zm1.591 1.872c1.287.323 1.852.859 1.852 1.769 0 1.097-.826 1.828-2.2 1.939V8.73l.348.086z"/>
+                            </svg>
+                        </button>
+                    }
+                    @if (_trainer.Status == "نشط")
+                    {
+                        <button class="btn btn-danger btn-sm" @onclick="ToggleStatus" title="إلغاء التفعيل">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M5.5 3.5a2 2 0 1 1 4 0 2 2 0 0 1-4 0z"/>
+                                <path d="M4.5 6a.5.5 0 0 1 .5.5v.5h6v-.5a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5a.5.5 0 0 1-.5.5H1.5a.5.5 0 0 1-.5-.5v-.5a.5.5 0 0 1 .5-.5H2v-.5a.5.5 0 0 1 .5-.5h2zm-1.5 3h9.058l-.848 5.08A1.5 1.5 0 0 1 10.23 16H5.77a1.5 1.5 0 0 1-1.48-1.22L3 9z"/>
+                            </svg>
+                        </button>
+                    }
+                    else if (_trainer.CanActivate)
+                    {
+                        <button class="btn btn-success btn-sm" @onclick="ToggleStatus" title="تفعيل">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M10.804 8 5 4.633v6.734L10.804 8zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696l6.363 3.692z"/>
+                            </svg>
+                        </button>
+                    }
                 </div>
                 <div class="grid-2">
                     <div><strong>سنوات الخبرة:</strong> @_trainer.YearsOfExperienceText</div>
@@ -21,8 +46,10 @@
                     <div><strong>راتب العضو:</strong> @_trainer.SalaryPerMemberText</div>
                     <div><strong>تاريخ البدء:</strong> @_trainer.StartAtText</div>
                     <div><strong>تاريخ التفعيل:</strong> @_trainer.ActiveAtText</div>
+                    <div><strong>تاريخ التسجيل:</strong> @_trainer.CreatedAtText</div>
                     <div><strong>نوع الخطة:</strong> @_trainer.PlanTypeName</div>
                     <div><strong>يوم الدفع:</strong> @_trainer.PaymentDayText</div>
+                    <div><strong>آخر صرف:</strong> @_trainer.LastPaymentDateText</div>
                     <div><strong>حالة الدفع:</strong> <span style="color:@_trainer.PaymentStatusColor">@_trainer.PaymentStatusText</span></div>
                 </div>
                 <div class="mt-2"><strong>عدد الأعضاء:</strong> @_trainer.MembersCountText</div>
@@ -44,24 +71,13 @@
                 }
             </div>
         </div>
-        <div class="flex-1">
-            <div class="card">
-                @if (_trainer.CanActivate)
-                {
-                    <button class="btn btn-success w-100 mb-2" @onclick="ToggleStatus">@(_trainer.Status == "نشط" ? "إلغاء التفعيل" : "تفعيل")</button>
-                }
-                @if (_trainer.CanPaySalary)
-                {
-                    <button class="btn btn-primary w-100" @onclick="PaySalary">دفع الراتب</button>
-                }
-            </div>
-        </div>
     </div>
 }
 else
 {
     <div class="card">
         <p class="text-muted">لم يتم العثور على المدرب</p>
+        <a href="/trainers" class="btn btn-primary">العودة للمدربين</a>
     </div>
 }
 

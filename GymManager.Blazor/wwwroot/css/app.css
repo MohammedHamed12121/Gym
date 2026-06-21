@@ -358,6 +358,37 @@
     gap: 4px;
 }
 
+/* Modal overlay */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-content {
+    background: #fff;
+    border-radius: 12px;
+    padding: 2rem;
+    min-width: 350px;
+    max-width: 450px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+}
+
+.modal-content h4 {
+    margin: 0 0 1rem 0;
+}
+
+.modal-content p {
+    margin: 0.5rem 0;
+}
+
 /* Hide scrollbars globally */
 * {
     scrollbar-width: none;

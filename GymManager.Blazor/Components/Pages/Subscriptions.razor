@@ -43,13 +43,8 @@
             </div>
             <div class="form-group">
                 <label class="form-label">المدرب</label>
-                <select class="form-select" @bind="addTrainerId">
-                    <option value="0">-- بدون مدرب --</option>
-                    @foreach (var t in filteredTrainerList)
-                    {
-                        <option value="@t.Id">@t.Name</option>
-                    }
-                </select>
+                <TrainerSelect SelectedTrainerId="@addTrainerId" SelectedTrainerIdChanged="@OnTrainerSelected"
+                              FilterPlanTypeId="@addPlanTypeId" />
             </div>
             <button class="btn btn-primary w-100" @onclick="AddSubscription">إضافة اشتراك</button>
             @if (!string.IsNullOrEmpty(subError))
@@ -71,7 +66,7 @@
                 </select>
                 <select class="form-select" value="@filterTrainer" @onchange="OnFilterTrainer" style="flex:1">
                     <option value="0">كل المدربين</option>
-                    @foreach (var t in allTrainerList)
+                    @foreach (var t in filterAllTrainers)
                     {
                         <option value="@t.Id">@t.Name</option>
                     }
@@ -144,8 +139,7 @@
     private int filterTrainer;
 
     private List<PlanTypeListItem> ptList = new();
-    private List<TrainerListItem> allTrainerList = new();
-    private List<TrainerListItem> filteredTrainerList = new();
+    private List<TrainerListItem> filterAllTrainers = new();
     private List<SubscriptionListItem> subList = new();
 
     private const int subPageSize = 9;
@@ -163,8 +157,7 @@
     protected override void OnInitialized()
     {
         ptList = PlanTypeSvc.GetActivePlanTypes().ToList();
-        allTrainerList = SubSvc.GetAllTrainers().ToList();
-        filteredTrainerList = allTrainerList;
+        filterAllTrainers = SubSvc.GetAllTrainers().ToList();
 
         var uri = Nav.Uri;
         var qsIndex = uri.IndexOf('?');
@@ -203,9 +196,6 @@
     {
         _ = int.TryParse(e.Value?.ToString(), out addPlanTypeId);
         selectedPlanTypeName = ptList.FirstOrDefault(x => x.Id == addPlanTypeId)?.Name ?? "";
-        filteredTrainerList = addPlanTypeId > 0
-            ? allTrainerList.Where(t => t.PlanTypeId == addPlanTypeId).ToList()
-            : allTrainerList;
         addPlanId = 0;
         addTrainerId = 0;
     }
@@ -219,6 +209,11 @@
     private void OnPlanSelected(int id)
     {
         addPlanId = id;
+    }
+
+    private void OnTrainerSelected(int id)
+    {
+        addTrainerId = id;
     }
 
     private void SubGoToPage(int page) { subCurrentPage = page; }

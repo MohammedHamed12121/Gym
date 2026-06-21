@@ -40,9 +40,11 @@ public sealed class TrainerService
 			? request.PaymentDay
 			: DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month);
 
+		var now = DateTime.Now;
+
 		command.CommandText = """
-			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, SalaryType, SalaryPerMonth, SalaryPerMember, Experiences, Courses, PlanTypeId, PaymentDay, CreatedAt)
-			VALUES ($name, $yearsOfExperience, $startAt, $status, $salaryType, $salaryPerMonth, $salaryPerMember, $experiences, $courses, $planTypeId, $paymentDay, $createdAt);
+			INSERT INTO Trainers (Name, YearsOfExperience, StartAt, Status, ActiveAt, SalaryType, SalaryPerMonth, SalaryPerMember, Experiences, Courses, PlanTypeId, PaymentDay, CreatedAt)
+			VALUES ($name, $yearsOfExperience, $startAt, $status, $activeAt, $salaryType, $salaryPerMonth, $salaryPerMember, $experiences, $courses, $planTypeId, $paymentDay, $createdAt);
 			SELECT last_insert_rowid();
 			""";
 
@@ -50,6 +52,7 @@ public sealed class TrainerService
 		command.Parameters.AddWithValue("$yearsOfExperience", request.YearsOfExperience);
 		command.Parameters.AddWithValue("$startAt", ToDatabaseDate(request.StartAt.Date));
 		command.Parameters.AddWithValue("$status", (int)TrainerStatus.Active);
+		command.Parameters.AddWithValue("$activeAt", ToDatabaseDate(now));
 		command.Parameters.AddWithValue("$salaryType", (int)request.SalaryType);
 		command.Parameters.AddWithValue("$salaryPerMonth", request.SalaryPerMonth);
 		command.Parameters.AddWithValue("$salaryPerMember", request.SalaryPerMember);
@@ -57,7 +60,7 @@ public sealed class TrainerService
 		command.Parameters.AddWithValue("$courses", request.Courses ?? string.Empty);
 		command.Parameters.AddWithValue("$planTypeId", request.PlanTypeId);
 		command.Parameters.AddWithValue("$paymentDay", paymentDay);
-		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(DateTime.Now));
+		command.Parameters.AddWithValue("$createdAt", ToDatabaseDate(now));
 
 		return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
 	}
@@ -200,6 +203,8 @@ public sealed class TrainerService
 		var paidIds = financeService.GetPaidTrainerIds(monthStart, monthEnd);
 		var isPaidThisMonth = paidIds.Contains(trainerId);
 
+		var lastPaymentDate = GetLastPaymentDate(trainerId);
+
 		return new TrainerDetails(
 			Id: trainer.Id,
 			IdText: $"رقم المدرب: {trainer.Id}",
@@ -223,6 +228,8 @@ public sealed class TrainerService
 			IsPaidThisMonth: isPaidThisMonth,
 			PaymentStatusText: isPaidThisMonth ? "تم الصرف" : "لم يصرف",
 			PaymentStatusColor: isPaidThisMonth ? "#22A06B" : "#C2410C",
+			CreatedAtText: trainer.CreatedAt.ToString("yyyy-MM-dd"),
+			LastPaymentDateText: lastPaymentDate?.ToString("yyyy-MM-dd") ?? "لم يتم الصرف بعد",
 			CanActivate: trainer.Status == TrainerStatus.NotActive,
 			CanPaySalary: trainer.Status == TrainerStatus.Active && !isPaidThisMonth);
 	}
@@ -244,6 +251,15 @@ public sealed class TrainerService
 		command.Parameters.AddWithValue("$id", trainerId);
 		command.Parameters.AddWithValue("$memberName", memberName);
 		command.ExecuteNonQuery();
+	}
+
+	public decimal GetTrainerTotalSalary(int trainerId)
+	{
+		var trainer = GetTrainerById(trainerId);
+		if (trainer is null) return 0;
+
+		var memberCount = string.IsNullOrWhiteSpace(trainer.Members) ? 0 : trainer.Members.Split(',', StringSplitOptions.RemoveEmptyEntries).Length;
+		return CalculateSalaryTotal(trainer.SalaryType, trainer.SalaryPerMonth, trainer.SalaryPerMember, memberCount);
 	}
 
 	public IReadOnlyList<TrainerListItem> GetTrainersByPlanTypeId(int planTypeId)
@@ -307,6 +323,29 @@ public sealed class TrainerService
 
 		var items = input.Split('\r', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 		return string.Join("\n", items.Select(item => $"• {item}"));
+	}
+
+	private DateTime? GetLastPaymentDate(int trainerId)
+	{
+		using var connection = OpenConnection();
+		connection.Open();
+		using var command = connection.CreateCommand();
+		command.CommandText = """
+			SELECT TransactionDate
+			FROM FinanceTransactions
+			WHERE ReferenceType = 'Trainer' AND ReferenceId = $id AND Type = $outgoingType
+			ORDER BY TransactionDate DESC
+			LIMIT 1;
+			""";
+		command.Parameters.AddWithValue("$id", trainerId);
+		command.Parameters.AddWithValue("$outgoingType", (int)TransactionType.Outgoing);
+
+		var result = command.ExecuteScalar();
+		if (result is string dateStr)
+		{
+			return FromDatabaseDate(dateStr);
+		}
+		return null;
 	}
 
 	private void InitializeDatabase()

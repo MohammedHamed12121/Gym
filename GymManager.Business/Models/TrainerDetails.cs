@@ -23,5 +23,7 @@ public sealed record TrainerDetails(
 	bool IsPaidThisMonth,
 	string PaymentStatusText,
 	string PaymentStatusColor,
+	string CreatedAtText,
+	string LastPaymentDateText,
 	bool CanActivate,
 	bool CanPaySalary);
