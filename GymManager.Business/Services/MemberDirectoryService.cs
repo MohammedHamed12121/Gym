@@ -198,7 +198,7 @@ public sealed class MemberDirectoryService
 				Phone = reader.GetString(2),
 				Plan = hasSubscription ? reader.GetString(4) : "بدون اشتراك",
 				EndDateText = hasSubscription
-					? $"ينتهي في {FromDatabaseDate(reader.GetString(6)):dd MMMM yyyy}"
+					? FromDatabaseDate(reader.GetString(6)).ToString("yyyy-MM-dd")
 					: string.Empty,
 				Status = hasSubscription ? GetStatusName(status) : "بدون اشتراك",
 				StatusColorHex = hasSubscription ? GetStatusColorHex(status) : "#6B7280",
@@ -243,7 +243,7 @@ public sealed class MemberDirectoryService
 			: string.Empty;
 
 		var dateOfBirthText = dateOfBirth.HasValue
-			? dateOfBirth.Value.ToString("dd MMMM yyyy")
+			? dateOfBirth.Value.ToString("yyyy-MM-dd")
 			: string.Empty;
 
 		return new MemberDetails(
@@ -255,7 +255,7 @@ public sealed class MemberDirectoryService
 			AgeText: ageText,
 			CurrentHeightText: height.HasValue ? $"{height.Value:F1} سم" : string.Empty,
 			CurrentWeightText: weight.HasValue ? $"{weight.Value:F1} كجم" : string.Empty,
-			CreatedAtText: FromDatabaseDate(reader.GetString(4)).ToString("dd MMMM yyyy", CultureInfo.CurrentCulture));
+			CreatedAtText: FromDatabaseDate(reader.GetString(4)).ToString("yyyy-MM-dd"));
 	}
 
 	public DashboardSummary GetDashboardSummary()

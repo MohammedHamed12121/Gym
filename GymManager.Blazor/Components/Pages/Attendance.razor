@@ -11,7 +11,7 @@
 </div>
 
 <div class="card">
-    <div class="form-group"><input class="form-control" placeholder="بحث برقم العضو..." @bind="attSearchText" /></div>
+    <div class="form-group"><input class="form-control" placeholder="بحث برقم العضو..." value="@attSearchText" @oninput="OnSearchChanged" /></div>
     <table class="table">
         <thead><tr><th>رقم العضو</th><th>الاسم</th><th>الوقت</th><th>نوع التمرين</th></tr></thead>
         <tbody>
@@ -47,19 +47,9 @@
             : AttendanceSvc.SearchAttendance(attSearchText).ToList();
     }
 
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (!firstRender && _dirty)
-        {
-            _dirty = false;
-            RefreshData();
-            StateHasChanged();
-        }
-    }
-    private bool _dirty;
     private void OnSearchChanged(ChangeEventArgs e)
     {
         attSearchText = e.Value?.ToString() ?? "";
-        _dirty = true;
+        RefreshData();
     }
 }

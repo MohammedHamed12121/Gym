@@ -9,9 +9,9 @@
     <div class="flex-row gap-2 mt-2">
         <div class="flex-1">
             <div class="card">
-                <div class="flex-row gap-2 mb-2">
-                    <h3 style="flex:1">@_detail.Name</h3>
-                    <span class="badge badge-active">رقم @_detail.MemberIdText</span>
+                <div class="flex-row gap-2 mb-2" style="align-items:center">
+                    <h3 style="flex:1;margin:0">@_detail.Name</h3>
+                    <span class="badge badge-active" style="display:inline-flex;align-items:center; padding:3px 4px;">رقم @_detail.MemberIdText</span>
                 </div>
                 <div class="grid-2">
                     <div><strong>الهاتف:</strong> @_detail.Phone</div>
@@ -25,9 +25,19 @@
             <div class="card">
                 <h4>القياسات</h4>
                 <div class="flex-row gap-1 mb-2">
-                    <div class="flex-1"><label class="form-label">الطول (سم)</label><input class="form-control" type="number" step="0.1" @bind="measHeight" /></div>
-                    <div class="flex-1"><label class="form-label">الوزن (كجم)</label><input class="form-control" type="number" step="0.1" @bind="measWeight" /></div>
-                    <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" @onclick="AddMeasurement">إضافة</button></div>
+                    <div class="flex-1">
+                        <label class="form-label">الطول (سم)</label>
+                        <input class="form-control" type="number" step="0.1" @bind="measHeight" /></div>
+                    <div class="flex-1">
+                        <label class="form-label">الوزن (كجم)</label>
+                        <input class="form-control" type="number" step="0.1" @bind="measWeight" /></div>
+                    <div style="display:flex;align-items:center;">
+                        <button class="btn btn-primary" @onclick="AddMeasurement" title="إضافة">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
                 <table class="table">
                     <thead><tr><th>الطول</th><th>الوزن</th><th>التاريخ</th></tr></thead>
@@ -42,9 +52,13 @@
         </div>
         <div class="flex-1">
             <div class="card">
-                <div class="flex-row gap-2 mb-2">
-                    <h4 style="flex:1">الاشتراكات</h4>
-                    <button class="btn btn-primary btn-sm" @onclick="GoToSubs">إضافة اشتراك</button>
+                <div class="flex-row gap-2 mb-2" style="align-items:center">
+                    <h4 style="flex:1;margin:0">الاشتراكات</h4>
+                    <button class="btn btn-primary btn-sm" @onclick="GoToSubs" title="إضافة اشتراك">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
+                            </svg>
+                        </button>
                 </div>
                 <table class="table">
                     <thead><tr><th>الخطة</th><th>السعر</th><th>تاريخ البدء</th><th>تاريخ الانتهاء</th><th>الحالة</th><th></th></tr></thead>
@@ -55,8 +69,21 @@
                                 <td>@s.PlanName</td><td>@s.PriceText</td><td>@s.ActivatedAtText</td><td>@s.FinishedDateText</td>
                                 <td><span class="badge" style="background-color:@s.StatusColorHex">@s.Status</span></td>
                                 <td>
-                                    @if (s.CanCheckIn && !s.HasAttendedToday) { <button class="btn btn-success btn-sm" @onclick="() => CheckInMember(s)">تسجيل حضور</button> }
-                                    else if (s.HasAttendedToday) { <span style="color:#22A06B">✓</span> }
+                                    @if (s.HasAttendedToday)
+                                    {
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="#22A06B" viewBox="0 0 16 16">
+                                            <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zm-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/>
+                                        </svg>
+                                    }
+                                    else if (s.CanCheckIn)
+                                    {
+                                        <button class="btn btn-success btn-sm" @onclick="() => CheckInMember(s)" title="تسجيل حضور">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                                <path d="M10.854 7.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7.5 9.793l2.646-2.647a.5.5 0 0 1 .708 0z"/>
+                                                <path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/>
+                                            </svg>
+                                        </button>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -67,24 +94,28 @@
                 <h4>سجل الحضور</h4>
                 <div class="flex-row gap-1 mb-2">
                     <div class="flex-1">
-                        <select class="form-select" @bind="attYearFilter">
+                        <select class="form-select" value="@attYearFilter" @onchange="OnAttYearFilter">
                             <option value="0">كل السنوات</option>
                             @for (int y = 2020; y <= DateTime.Now.Year; y++) { <option value="@y">@y</option> }
                         </select>
                     </div>
                     <div class="flex-1">
-                        <select class="form-select" @bind="attMonthFilter">
+                        <select class="form-select" value="@attMonthFilter" @onchange="OnAttMonthFilter">
                             <option value="0">كل الشهور</option>
                             @for (int m = 1; m <= 12; m++) { <option value="@m">@m</option> }
                         </select>
                     </div>
                     <div class="flex-1">
-                        <select class="form-select" @bind="attDayFilter">
+                        <select class="form-select" value="@attDayFilter" @onchange="OnAttDayFilter">
                             <option value="0">كل الأيام</option>
                             @for (int d = 1; d <= 31; d++) { <option value="@d">@d</option> }
                         </select>
                     </div>
-                    <div style="display:flex;align-items:flex-end"><button class="btn btn-secondary btn-sm" @onclick="ClearAttFilters">مسح</button></div>
+                    <div style="display:flex;align-items:center"><button class="btn btn-secondary btn-sm" @onclick="ClearAttFilters" title="مسح">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
+                            </svg>
+                        </button></div>
                 </div>
                 <table class="table">
                     <thead><tr><th>التاريخ</th><th>الوقت</th><th>نوع التمرين</th></tr></thead>
@@ -175,6 +206,9 @@ else
         LoadData();
     }
 
+    private void OnAttYearFilter(ChangeEventArgs e) { _ = int.TryParse(e.Value?.ToString(), out attYearFilter); LoadAttHistory(); }
+    private void OnAttMonthFilter(ChangeEventArgs e) { _ = int.TryParse(e.Value?.ToString(), out attMonthFilter); LoadAttHistory(); }
+    private void OnAttDayFilter(ChangeEventArgs e) { _ = int.TryParse(e.Value?.ToString(), out attDayFilter); LoadAttHistory(); }
     private void ClearAttFilters() { attYearFilter = 0; attMonthFilter = 0; attDayFilter = 0; LoadAttHistory(); }
-    private void GoToSubs() => Nav.NavigateTo("/subscriptions");
+    private void GoToSubs() => Nav.NavigateTo($"/subscriptions?memberId={MemberId}");
 }

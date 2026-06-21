@@ -176,11 +176,12 @@ public sealed class SubscriptionService
 				PlanTypeName = reader.GetString(4),
 				TrainerName = reader.GetString(5),
 				PriceText = $"{reader.GetDecimal(6):F2} ج.م",
-				ActivatedAtText = FromDatabaseDate(reader.GetString(7)).ToString("dd MMMM yyyy"),
-				FinishedDateText = $"ينتهي في {finishedDate:dd MMMM yyyy}",
+				ActivatedAtText = FromDatabaseDate(reader.GetString(7)).ToString("yyyy-MM-dd"),
+				FinishedDateText = finishedDate.ToString("yyyy-MM-dd"),
 				Status = GetStatusName(status),
 				StatusColorHex = GetStatusColorHex(status),
-				CanReactivate = status == SubscriptionStatus.Finished
+				CanReactivate = status == SubscriptionStatus.Finished,
+				CanCheckIn = status != SubscriptionStatus.Finished
 			});
 		}
 
@@ -223,11 +224,12 @@ public sealed class SubscriptionService
 				PlanTypeName = reader.GetString(4),
 				TrainerName = reader.GetString(5),
 				PriceText = $"{reader.GetDecimal(6):F2} ج.م",
-				ActivatedAtText = FromDatabaseDate(reader.GetString(7)).ToString("dd MMMM yyyy"),
-				FinishedDateText = $"ينتهي في {finishedDate:dd MMMM yyyy}",
+				ActivatedAtText = FromDatabaseDate(reader.GetString(7)).ToString("yyyy-MM-dd"),
+				FinishedDateText = finishedDate.ToString("yyyy-MM-dd"),
 				Status = GetStatusName(status),
 				StatusColorHex = GetStatusColorHex(status),
-				CanReactivate = status == SubscriptionStatus.Finished
+				CanReactivate = status == SubscriptionStatus.Finished,
+				CanCheckIn = status != SubscriptionStatus.Finished
 			});
 		}
 

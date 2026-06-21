@@ -1,0 +1,74 @@
+@using GymManager.Business.Models
+@using System.Globalization
+
+<div class="plan-select-wrapper" @onclick:stopPropagation="true">
+    <input class="form-control" placeholder="اختر خطة..." value="@displayText" @oninput="OnSearch" @onfocus="OpenDropdown" @onblur="CloseDropdown" @onclick:stopPropagation="true" />
+    @if (isOpen)
+    {
+        <div class="plan-select-dropdown" @onclick:stopPropagation="true">
+            @foreach (var p in filteredPlans)
+            {
+                <div class="plan-select-item @(p.Id == SelectedPlanId ? "selected" : "")" @onmousedown="() => Select(p.Id, p.Name)">
+                    <span>@p.Name</span>
+                    <small>@p.PriceText</small>
+                </div>
+            }
+            @if (!filteredPlans.Any())
+            {
+                <div class="plan-select-empty">لا توجد نتائج</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Inject] private PlanService PlanSvc { get; set; } = default!;
+
+    [Parameter] public int SelectedPlanId { get; set; }
+    [Parameter] public EventCallback<int> SelectedPlanIdChanged { get; set; }
+    [Parameter] public string? FilterPlanTypeName { get; set; }
+    [Parameter] public int FilterPeriod { get; set; }
+
+    private string searchText = "";
+    private string displayText = "";
+    private bool isOpen;
+    private List<PlanListItem> allPlans = new();
+
+    private List<PlanListItem> filteredPlans => allPlans.Where(p =>
+        (string.IsNullOrEmpty(FilterPlanTypeName) || p.PlanTypeName == FilterPlanTypeName) &&
+        (FilterPeriod == 0 || p.Period == FilterPeriod) &&
+        (string.IsNullOrWhiteSpace(searchText) || p.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+    ).ToList();
+
+    protected override void OnInitialized()
+    {
+        allPlans = PlanSvc.GetActivePlans().ToList();
+        var selected = allPlans.FirstOrDefault(p => p.Id == SelectedPlanId);
+        if (selected != null) displayText = selected.Name;
+    }
+
+    private void OnSearch(ChangeEventArgs e)
+    {
+        searchText = e.Value?.ToString() ?? "";
+        isOpen = true;
+    }
+
+    private void OpenDropdown()
+    {
+        searchText = "";
+        isOpen = true;
+    }
+
+    private void CloseDropdown()
+    {
+        Task.Delay(150).ContinueWith(_ => { isOpen = false; InvokeAsync(StateHasChanged); });
+    }
+
+    private async Task Select(int id, string name)
+    {
+        displayText = name;
+        searchText = "";
+        isOpen = false;
+        await SelectedPlanIdChanged.InvokeAsync(id);
+    }
+}

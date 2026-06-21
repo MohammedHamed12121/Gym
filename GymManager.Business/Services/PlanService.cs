@@ -153,6 +153,59 @@ public sealed class PlanService
 		return items;
 	}
 
+	public IReadOnlyList<PlanListItem> GetActivePlans()
+	{
+		using var connection = OpenConnection();
+		using var command = connection.CreateCommand();
+
+		command.CommandText = """
+			SELECT p.Id, p.Name, p.Description, p.Price, p.Period, p.PlanTypeId, p.Status, p.CreatedAt,
+				   pt.Name AS PlanTypeName,
+				   (SELECT COUNT(*) FROM Trainers t WHERE t.PlanTypeId = p.PlanTypeId) AS TrainerCount,
+				   (SELECT COUNT(*) FROM Subscriptions s1
+				    INNER JOIN (
+				        SELECT MemberId, MAX(Id) AS MaxId
+				        FROM Subscriptions
+				        GROUP BY MemberId
+				    ) s2 ON s2.MaxId = s1.Id
+				    WHERE s1.PlanId = p.Id) AS MemberCount
+			FROM Plans p
+			LEFT JOIN PlanTypes pt ON pt.Id = p.PlanTypeId
+			WHERE p.Status = $status
+			ORDER BY p.Id DESC;
+			""";
+
+		command.Parameters.AddWithValue("$status", (int)PlanStatus.Active);
+
+		using var reader = command.ExecuteReader();
+		var items = new List<PlanListItem>();
+
+		while (reader.Read())
+		{
+			var period = (Period)reader.GetInt32(4);
+			var price = reader.IsDBNull(3) ? 0m : reader.GetDecimal(3);
+
+			items.Add(new PlanListItem
+			{
+				Id = reader.GetInt32(0),
+				Name = reader.GetString(1),
+				Description = reader.GetString(2),
+				Price = price,
+				PriceText = price.ToString("F2", CultureInfo.InvariantCulture),
+				Period = (int)period,
+				PeriodName = GetPeriodName(period),
+				PlanTypeName = reader.IsDBNull(8) ? string.Empty : reader.GetString(8),
+				TrainerCount = reader.GetInt32(9),
+				MemberCount = reader.GetInt32(10),
+				Status = "نشط",
+				StatusColorHex = "#22A06B",
+				IsActive = true
+			});
+		}
+
+		return items;
+	}
+
 	public Plan? GetPlanById(int planId)
 	{
 		using var connection = OpenConnection();

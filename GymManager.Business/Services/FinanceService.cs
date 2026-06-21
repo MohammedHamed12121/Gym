@@ -125,7 +125,7 @@ public sealed class FinanceService
 				Category = reader.GetString(3),
 				Description = reader.IsDBNull(6) ? string.Empty : reader.GetString(6),
 				ReferenceText = referenceType is not null ? $"#{referenceId} {referenceType}" : string.Empty,
-				DateText = transactionDate.ToString("dd MMMM yyyy")
+				DateText = transactionDate.ToString("dd MMMM yyyy-MM-dd")
 			});
 		}
 
@@ -153,7 +153,7 @@ public sealed class FinanceService
 		using var reader = command.ExecuteReader();
 		if (!reader.Read())
 		{
-			return new FinanceSummary(0, 0, 0, fromDate.ToString("dd MMMM yyyy"), toDate.ToString("dd MMMM yyyy"));
+			return new FinanceSummary(0, 0, 0, fromDate.ToString("dd MMMM yyyy-MM-dd"), toDate.ToString("dd MMMM yyyy-MM-dd"));
 		}
 
 		var totalIncome = reader.GetDecimal(0);
@@ -163,8 +163,8 @@ public sealed class FinanceService
 			TotalIncome: totalIncome,
 			TotalOutgoing: totalOutgoing,
 			NetProfit: totalIncome - totalOutgoing,
-			PeriodStart: fromDate.ToString("dd MMMM yyyy"),
-			PeriodEnd: toDate.ToString("dd MMMM yyyy"));
+			PeriodStart: fromDate.ToString("dd MMMM yyyy-MM-dd"),
+			PeriodEnd: toDate.ToString("dd MMMM yyyy-MM-dd"));
 	}
 
 	public HashSet<int> GetPaidTrainerIds(DateTime fromDate, DateTime toDate)

@@ -4,6 +4,7 @@
     padding: 0;
     direction: rtl;
     text-align: right;
+    font-size: 13px;
 }
 
 .status-bar-safe-area {
@@ -208,6 +209,7 @@
         padding: 10px 12px;
         text-align: right;
         border-bottom: 1px solid #e5e7eb;
+        vertical-align: middle;
     }
 
     .table th {
@@ -294,10 +296,81 @@
     color: #6b7280;
 }
 
-/* Global - hide scrollbar */
+/* Plan select component */
+.plan-select-wrapper {
+    position: relative;
+}
+
+.plan-select-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    z-index: 200;
+    max-height: 200px;
+    overflow-y: auto;
+    margin-top: 2px;
+}
+
+.plan-select-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.plan-select-item:hover {
+    background: #f3f4f6;
+}
+
+.plan-select-item.selected {
+    background: #eef2ff;
+}
+
+.plan-select-item small {
+    color: #6b7280;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.plan-select-empty {
+    padding: 12px;
+    text-align: center;
+    color: #9ca3af;
+    font-size: 0.85rem;
+}
+
+/* Center SVG icons inside buttons */
+.btn svg {
+    vertical-align: middle;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+/* Hide scrollbars globally */
+* {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+    display: none;
+}
+
 main {
     height: 100vh;
-    overflow: hidden;
+    overflow: auto;
     display: flex;
     flex-direction: column;
 }
@@ -308,5 +381,5 @@ main {
 
 article.content {
     flex: 1;
-    overflow: hidden;
+    overflow: auto;
 }
