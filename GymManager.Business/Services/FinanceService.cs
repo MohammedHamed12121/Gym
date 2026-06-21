@@ -67,14 +67,14 @@ public sealed class FinanceService
 
 		if (fromDate.HasValue)
 		{
-			conditions.Add("ft.TransactionDate >= $fromDate");
-			parameters["$fromDate"] = ToDatabaseDate(fromDate.Value.Date);
+			conditions.Add("substr(ft.TransactionDate, 1, 10) >= $fromDate");
+			parameters["$fromDate"] = fromDate.Value.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 		}
 
 		if (toDate.HasValue)
 		{
-			conditions.Add("ft.TransactionDate <= $toDate");
-			parameters["$toDate"] = ToDatabaseDate(toDate.Value.Date);
+			conditions.Add("substr(ft.TransactionDate, 1, 10) <= $toDate");
+			parameters["$toDate"] = toDate.Value.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 		}
 
 		if (type.HasValue)
@@ -125,7 +125,7 @@ public sealed class FinanceService
 				Category = reader.GetString(3),
 				Description = reader.IsDBNull(6) ? string.Empty : reader.GetString(6),
 				ReferenceText = referenceType is not null ? $"#{referenceId} {referenceType}" : string.Empty,
-				DateText = transactionDate.ToString("dd MMMM yyyy-MM-dd")
+				DateText = transactionDate.ToString("yyyy-MM-dd")
 			});
 		}
 
@@ -142,18 +142,18 @@ public sealed class FinanceService
 				COALESCE(SUM(CASE WHEN Type = $incomeType THEN Amount ELSE 0 END), 0),
 				COALESCE(SUM(CASE WHEN Type = $outgoingType THEN Amount ELSE 0 END), 0)
 			FROM FinanceTransactions
-			WHERE TransactionDate >= $fromDate AND TransactionDate <= $toDate;
+			WHERE substr(TransactionDate, 1, 10) >= $fromDate AND substr(TransactionDate, 1, 10) <= $toDate;
 			""";
 
 		command.Parameters.AddWithValue("$incomeType", (int)TransactionType.Income);
 		command.Parameters.AddWithValue("$outgoingType", (int)TransactionType.Outgoing);
-		command.Parameters.AddWithValue("$fromDate", ToDatabaseDate(fromDate.Date));
-		command.Parameters.AddWithValue("$toDate", ToDatabaseDate(toDate.Date));
+		command.Parameters.AddWithValue("$fromDate", fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+		command.Parameters.AddWithValue("$toDate", toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
 		using var reader = command.ExecuteReader();
 		if (!reader.Read())
 		{
-			return new FinanceSummary(0, 0, 0, fromDate.ToString("dd MMMM yyyy-MM-dd"), toDate.ToString("dd MMMM yyyy-MM-dd"));
+			return new FinanceSummary(0, 0, 0, fromDate.ToString("yyyy-MM-dd"), toDate.ToString("yyyy-MM-dd"));
 		}
 
 		var totalIncome = reader.GetDecimal(0);
@@ -163,8 +163,8 @@ public sealed class FinanceService
 			TotalIncome: totalIncome,
 			TotalOutgoing: totalOutgoing,
 			NetProfit: totalIncome - totalOutgoing,
-			PeriodStart: fromDate.ToString("dd MMMM yyyy-MM-dd"),
-			PeriodEnd: toDate.ToString("dd MMMM yyyy-MM-dd"));
+			PeriodStart: fromDate.ToString("yyyy-MM-dd"),
+			PeriodEnd: toDate.ToString("yyyy-MM-dd"));
 	}
 
 	public HashSet<int> GetPaidTrainerIds(DateTime fromDate, DateTime toDate)
@@ -177,14 +177,14 @@ public sealed class FinanceService
 			FROM FinanceTransactions
 			WHERE ReferenceType = 'Trainer'
 			  AND Type = $outgoingType
-			  AND TransactionDate >= $fromDate
-			  AND TransactionDate <= $toDate
+			  AND substr(TransactionDate, 1, 10) >= $fromDate
+			  AND substr(TransactionDate, 1, 10) <= $toDate
 			  AND ReferenceId IS NOT NULL;
 			""";
 
 		command.Parameters.AddWithValue("$outgoingType", (int)TransactionType.Outgoing);
-		command.Parameters.AddWithValue("$fromDate", ToDatabaseDate(fromDate.Date));
-		command.Parameters.AddWithValue("$toDate", ToDatabaseDate(toDate.Date));
+		command.Parameters.AddWithValue("$fromDate", fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+		command.Parameters.AddWithValue("$toDate", toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
 		using var reader = command.ExecuteReader();
 		var paidIds = new HashSet<int>();

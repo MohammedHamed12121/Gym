@@ -3,9 +3,8 @@
 @using GymManager.Core.Models
 @using GymManager.Business.Models
 
-<h1 class="page-title">سجل الحضور</h1>
 
-<div class="grid-2 mb-3">
+<div class="grid-2 mb-3 mt-2">
     <div class="card"><div class="card-title">حضور اليوم</div><div class="card-value" style="color:#512BD4">@attSummary.TodayCount</div></div>
     <div class="card"><div class="card-title">حضور هذا الشهر</div><div class="card-value" style="color:#22A06B">@attSummary.MonthCount</div></div>
 </div>
@@ -15,7 +14,7 @@
     <table class="table">
         <thead><tr><th>رقم العضو</th><th>الاسم</th><th>الوقت</th><th>نوع التمرين</th></tr></thead>
         <tbody>
-            @foreach (var a in attRecords)
+            @foreach (var a in pagedAttRecords)
             {
                 <tr>
                     <td>@a.MemberId</td><td>@a.MemberName</td>
@@ -25,6 +24,16 @@
             }
         </tbody>
     </table>
+    @if (totalPages > 1)
+    {
+        <div class="pagination-bar">
+            <button class="btn btn-sm btn-light" disabled="@(currentPage == 1)"
+                    @onclick="() => GoToPage(currentPage - 1)">السابق</button>
+            <span class="pagination-info">@currentPage من @totalPages</span>
+            <button class="btn btn-sm btn-light" disabled="@(currentPage == totalPages)"
+                    @onclick="() => GoToPage(currentPage + 1)">التالي</button>
+        </div>
+    }
 </div>
 
 @code {
@@ -33,14 +42,28 @@
     private AttendanceSummary attSummary = new(0, 0);
     private List<GymManager.Core.Models.Attendance> attRecords = new();
     private string attSearchText = "";
+    private const int pageSize = 9;
+    private int currentPage = 1;
+    private int totalPages => Math.Max(1, (int)Math.Ceiling((double)attRecords.Count / pageSize));
+    private List<GymManager.Core.Models.Attendance> pagedAttRecords
+    {
+        get
+        {
+            if (currentPage > totalPages) currentPage = 1;
+            return attRecords.Skip((currentPage - 1) * pageSize).Take(pageSize).ToList();
+        }
+    }
 
     protected override void OnInitialized()
     {
         RefreshData();
     }
 
+    private void GoToPage(int page) { currentPage = page; }
+
     private void RefreshData()
     {
+        currentPage = 1;
         attSummary = AttendanceSvc.GetAttendanceSummary();
         attRecords = string.IsNullOrWhiteSpace(attSearchText)
             ? AttendanceSvc.GetTodayAttendance().ToList()
@@ -50,6 +73,7 @@
     private void OnSearchChanged(ChangeEventArgs e)
     {
         attSearchText = e.Value?.ToString() ?? "";
+        currentPage = 1;
         RefreshData();
     }
 }

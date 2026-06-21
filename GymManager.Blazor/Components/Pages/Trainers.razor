@@ -2,9 +2,8 @@
 @attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 @using GymManager.Business.Models
 
-<h1 class="page-title">المدربين</h1>
 
-<div class="flex-row gap-2">
+<div class="flex-row gap-2 mt-2">
     <div class="flex-1">
         <div class="card">
             <h3>إضافة مدرب</h3>
@@ -45,7 +44,7 @@
             <table class="table">
                 <thead><tr><th>الاسم</th><th>سنوات الخبرة</th><th>نوع الخطة</th><th>الراتب</th><th>الحالة</th><th></th></tr></thead>
                 <tbody>
-                    @foreach (var t in filteredTrainerItems)
+                    @foreach (var t in pagedTrainerItems)
                     {
                         <tr style="cursor:pointer" @onclick="() => GoToTrainer(t.Id)">
                             <td>@t.Name</td><td>@t.YearsOfExperienceText</td><td>@t.PlanTypeName</td><td>@t.SalaryTotalText</td>
@@ -75,6 +74,16 @@
                     }
                 </tbody>
             </table>
+            @if (totalPages > 1)
+            {
+                <div class="pagination-bar">
+                    <button class="btn btn-sm btn-light" disabled="@(currentPage == 1)"
+                            @onclick="() => GoToPage(currentPage - 1)">السابق</button>
+                    <span class="pagination-info">@currentPage من @totalPages</span>
+                    <button class="btn btn-sm btn-light" disabled="@(currentPage == totalPages)"
+                            @onclick="() => GoToPage(currentPage + 1)">التالي</button>
+                </div>
+            }
         </div>
     </div>
 </div>
@@ -113,6 +122,20 @@
         (string.IsNullOrWhiteSpace(trSearchText) || t.Name.Contains(trSearchText, StringComparison.OrdinalIgnoreCase)) &&
         (trFilterPlanType == 0 || t.PlanTypeId == trFilterPlanType)).ToList();
 
+    private const int pageSize = 9;
+    private int currentPage = 1;
+    private int totalPages => Math.Max(1, (int)Math.Ceiling((double)filteredTrainerItems.Count / pageSize));
+    private List<TrainerListItem> pagedTrainerItems
+    {
+        get
+        {
+            if (currentPage > totalPages) currentPage = 1;
+            return filteredTrainerItems.Skip((currentPage - 1) * pageSize).Take(pageSize).ToList();
+        }
+    }
+
+    private void GoToPage(int page) { currentPage = page; }
+
     private int openDropdownId;
     private bool showPayPopup;
     private int payTrainerId;
@@ -122,14 +145,15 @@
 
     protected override void OnInitialized() { trPlanTypeList = PlanTypeSvc.GetActivePlanTypes().ToList(); RefreshTrainers(); }
 
-    private void OnSearchInput(ChangeEventArgs e) { trSearchText = e.Value?.ToString() ?? ""; }
+    private void OnSearchInput(ChangeEventArgs e) { trSearchText = e.Value?.ToString() ?? ""; currentPage = 1; }
 
     private void OnFilterPlanType(ChangeEventArgs e)
     {
         _ = int.TryParse(e.Value?.ToString(), out trFilterPlanType);
+        currentPage = 1;
     }
 
-    private void RefreshTrainers() { allTrainerItems = TrainerSvc.GetAllTrainers().ToList(); }
+    private void RefreshTrainers() { currentPage = 1; allTrainerItems = TrainerSvc.GetAllTrainers().ToList(); }
 
     private void AddTrainer()
     {

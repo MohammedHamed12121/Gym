@@ -1,13 +1,12 @@
 @page "/finance"
 @attribute [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+@using System.Globalization
 @using GymManager.Business.Models
 
-<h1 class="page-title">المالية</h1>
 
-<div class="flex-row gap-2 mb-3">
-    <div class="form-group" style="flex:1"><label class="form-label">من تاريخ</label><input class="form-control" type="date" @bind="finFromDate" /></div>
-    <div class="form-group" style="flex:1"><label class="form-label">إلى تاريخ</label><input class="form-control" type="date" @bind="finToDate" /></div>
-    <div class="form-group" style="display:flex;align-items:flex-end"><button class="btn btn-primary" @onclick="RefreshData">تصفية</button></div>
+<div class="flex-row gap-2 mb-3 mt-2">
+    <div class="form-group" style="flex:1"><label class="form-label">من تاريخ</label><input class="form-control" type="date" value="@finFromDate.ToString("yyyy-MM-dd")" @onchange="OnFromDateChanged" /></div>
+    <div class="form-group" style="flex:1"><label class="form-label">إلى تاريخ</label><input class="form-control" type="date" value="@finToDate.ToString("yyyy-MM-dd")" @onchange="OnToDateChanged" /></div>
 </div>
 
 <div class="grid-3 mb-3">
@@ -18,14 +17,14 @@
 
 <div class="card">
     <div class="form-group">
-        <select class="form-select" @bind="finTypeFilter">
+        <select class="form-select" value="@finTypeFilter" @onchange="OnTypeFilterChanged">
             <option value="0">الكل</option><option value="1">وارد</option><option value="2">صادر</option>
         </select>
     </div>
     <table class="table">
         <thead><tr><th>التصنيف</th><th>الوصف</th><th>المبلغ</th><th>التاريخ</th></tr></thead>
         <tbody>
-            @foreach (var t in finTxList)
+            @foreach (var t in pagedFinTxList)
             {
                 <tr>
                     <td>@t.Category</td><td>@t.Description</td>
@@ -34,6 +33,16 @@
             }
         </tbody>
     </table>
+    @if (totalPages > 1)
+    {
+        <div class="pagination-bar">
+            <button class="btn btn-sm btn-light" disabled="@(currentPage == 1)"
+                    @onclick="() => GoToPage(currentPage - 1)">السابق</button>
+            <span class="pagination-info">@currentPage من @totalPages</span>
+            <button class="btn btn-sm btn-light" disabled="@(currentPage == totalPages)"
+                    @onclick="() => GoToPage(currentPage + 1)">التالي</button>
+        </div>
+    }
 </div>
 
 @code {
@@ -44,11 +53,48 @@
     private int finTypeFilter;
     private FinanceSummary finSummary = new(0, 0, 0, "", "");
     private List<FinanceTransactionListItem> finTxList = new();
+    private const int pageSize = 9;
+    private int currentPage = 1;
+    private int totalPages => Math.Max(1, (int)Math.Ceiling((double)finTxList.Count / pageSize));
+    private List<FinanceTransactionListItem> pagedFinTxList
+    {
+        get
+        {
+            if (currentPage > totalPages) currentPage = 1;
+            return finTxList.Skip((currentPage - 1) * pageSize).Take(pageSize).ToList();
+        }
+    }
 
     protected override void OnInitialized() { RefreshData(); }
 
+    private void OnFromDateChanged(ChangeEventArgs e)
+    {
+        if (DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+            finFromDate = d;
+        RefreshData();
+    }
+
+    private void OnToDateChanged(ChangeEventArgs e)
+    {
+        if (DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+            finToDate = d;
+        RefreshData();
+    }
+
+    private void OnTypeFilterChanged(ChangeEventArgs e)
+    {
+        _ = int.TryParse(e.Value?.ToString(), out finTypeFilter);
+        RefreshData();
+    }
+
+    private void GoToPage(int page)
+    {
+        currentPage = page;
+    }
+
     private void RefreshData()
     {
+        currentPage = 1;
         finSummary = FinanceSvc.GetSummary(finFromDate, finToDate);
         TransactionType? type = finTypeFilter switch { 1 => TransactionType.Income, 2 => TransactionType.Outgoing, _ => null };
         finTxList = FinanceSvc.SearchTransactions(finFromDate, finToDate, type, null).ToList();
